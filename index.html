@@ -138,6 +138,12 @@ blockquote{margin:0;padding:14px 0;border-top:1px solid var(--line)}blockquote p
   <div class="foot"><p id="hint" role="status"></p><button id="prev">Back</button><button id="keep">Save</button><button class="go" id="next">Next pair</button></div>
 </section>
 
+<section id="elsewhere" hidden>
+  <h1>The test is open in another tab</h1><br>
+  <p>Carry on there, so that no answer is lost. Everything so far is kept.</p>
+  <p><button class="go" onclick="location.reload()">Use this tab instead</button></p>
+</section>
+
 <section id="done" hidden>
   <h1 id="thanks">Thank you</h1><br>
   <p id="doneMsg"></p>
@@ -176,8 +182,11 @@ const FAULTS = { word: 'Wrong or missing word', number: 'Number read wrong', gem
 const STORE = 'tts-blind-v2', pct = x => Math.round(100 * x) + '%';
 let D, db = null, uid = null, editor = false, me = { lid: crypto.randomUUID(), sessions: {}, cur: null, name: '', revealed: [] };
 try { me = { ...me, ...JSON.parse(localStorage.getItem(STORE) || '{}') } } catch {}
-const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(me)) } catch {} };
-const show = id => { stop(); for (const s of ['intro', 'test', 'done', 'results']) $(s).hidden = s !== id; $('foot').hidden = id === 'test' || id === 'results'; scrollTo(0, 0) };
+let away = false; // another tab has taken over, so this one must not write
+const keep = () => { if (!away) try { localStorage.setItem(STORE, JSON.stringify(me)) } catch {} };
+const show = id => { stop(); for (const s of ['intro', 'test', 'elsewhere', 'done', 'results']) $(s).hidden = s !== id; $('foot').hidden = id === 'test' || id === 'results'; scrollTo(0, 0) };
+
+addEventListener('storage', e => { if (e.key !== STORE || away) return; away = true; if ($('results').hidden) show('elsewhere') });
 
 /* Drawing: two voices, one above the line and one below */
 const draw = () => { const w = $('wave').clientWidth, h = $('wave').clientHeight, n = Math.floor(w / 9), env = (x, a, b) => (Math.abs(Math.sin(x * a) * Math.sin(x * b + 1)) * .85 + .1) * Math.sin(Math.PI * Math.min(1, x * 1.02)) ** .4;
@@ -185,16 +194,18 @@ const draw = () => { const w = $('wave').clientWidth, h = $('wave').clientHeight
 const waveSize = new ResizeObserver(draw); waveSize.observe($('wave'));
 
 /* Playback: a clip counts as heard only when it has played through without skipping */
-const player = new Audio(), packs = {}, urls = {}; let on = null, raf = 0;
-const pack = n => packs[n] ||= fetch(`p/${n}.json`).then(r => { if (!r.ok) throw Error(r.status); return r.json() }).catch(e => { delete packs[n]; throw e });
+const player = new Audio(), packs = {}, urls = {}; let on = null, raf = 0, loading = false;
+const grab = (n, tries = 3) => fetch(`p/${n}.json`).then(r => { if (!r.ok) throw Error(r.status); return r.json() }).catch(e => { if (tries < 2) throw e; return new Promise(r => setTimeout(r, 700)).then(() => grab(n, tries - 1)) });
+const pack = n => packs[n] ||= grab(n).catch(e => { delete packs[n]; throw e });
 const load = async (text, id) => urls[id] ||= URL.createObjectURL(new Blob([Uint8Array.from(atob((await pack(D.pack[text]))[id]), c => c.charCodeAt(0))], { type: 'audio/mpeg' }));
-function stop() { player.pause(); cancelAnimationFrame(raf); if (on === 0 || on === 1) paintSide(on); document.querySelectorAll('[data-c]').forEach(b => b.textContent = 'Play'); on = null }
+function stop() { player.pause(); cancelAnimationFrame(raf); loading = false; if (on === 0 || on === 1) paintSide(on); document.querySelectorAll('[data-c]').forEach(b => b.textContent = 'Play'); on = null }
 function ring() { if (on !== 0 && on !== 1) return; const c = $('two').children[on]?.querySelector('.p'); if (c && player.duration) c.style.strokeDashoffset = 100 - 100 * player.currentTime / player.duration; raf = requestAnimationFrame(ring) }
 async function play(side, text, id) {
+  if (on === side && loading) return;
   if (on === side) { if (side !== 0 && side !== 1) return stop(); if (player.paused) { player.play(); ring() } else player.pause(); $('two').children[side].querySelector('.st').textContent = player.paused ? 'Paused. Tap to go on' : 'Playing'; return }
-  stop(); on = side;
-  try { const url = await load(text, id); if (on !== side) return; player.src = url; await player.play(); if (side === 0 || side === 1) { $('two').children[side].querySelector('.st').textContent = 'Playing'; ring(); ready() } }
-  catch (e) { if (on !== side || e.name === 'AbortError') return; on = null; const m = 'That clip did not load. Tap again.'; if (side === 0 || side === 1) $('two').children[side].querySelector('.st').textContent = m; else if (side === 'volume') { $('need').hidden = false; $('need').textContent = m } else { document.querySelectorAll('[data-c]').forEach(b => b.textContent = b.dataset.c === side ? 'Retry' : 'Play') } }
+  stop(); on = side; loading = true; if (side === 0 || side === 1) $('two').children[side].querySelector('.st').textContent = 'Loading';
+  try { const url = await load(text, id); if (on !== side) return; loading = false; player.src = url; await player.play(); if (side === 0 || side === 1) { $('two').children[side].querySelector('.st').textContent = 'Playing'; ring(); ready() } }
+  catch (e) { if (on !== side || e.name === 'AbortError') return; on = null; loading = false; const m = 'That clip did not load. Tap again.'; if (side === 0 || side === 1) $('two').children[side].querySelector('.st').textContent = m; else if (side === 'volume') { $('need').hidden = false; $('need').textContent = m } else { document.querySelectorAll('[data-c]').forEach(b => b.textContent = b.dataset.c === side ? 'Retry' : 'Play') } }
 }
 player.onended = () => { const s = on; const pairOn = s === 0 || s === 1; if (pairOn) { draft.heard[s]++; keep() } stop(); if (pairOn) { ready(); if (!draft.heard[1 - s]) { const now = me.cur.at; $('two').children[1 - s].querySelector('.st').textContent = 'Up next'; setTimeout(() => { if (on === null && !$('test').hidden && me.cur?.at === now && !draft.heard[1 - s]) play(1 - s, trial()[0], trial()[2 - s]) }, 700) } } };
 
@@ -269,13 +280,16 @@ addEventListener('keydown', e => {
 /* Saving: this device always; the shared store when the viewer may write there */
 const bare = s => ({ name: s.name, set: s.set, level: s.level, gear: s.gear, started: s.started, done: s.done || null, after: !!s.after, blind: s.blind ?? null, ans: s.ans });
 let saving = false, dirty = false, synced = false, stored = {};
+let again = 0, pause = 4000; // after a failed save: try again on its own, less and less often
+addEventListener('online', () => { if (again) save() });
 async function save() {
+  if (away) return; clearTimeout(again); again = 0;
   if (!db || !uid || D.rehearsal) { $('saved').textContent = 'Kept on this device'; return }
   if (saving) { dirty = true; return }
   saving = true; synced = false; $('saved').textContent = 'Saving'; const last = me.last;
   const all = { ...me.sessions, ...(me.cur ? { [me.cur.sid]: me.cur } : {}) };
-  try { await db.doc('votes/' + uid).set({ sessions: { ...stored, ...Object.fromEntries(Object.entries(all).map(([k, s]) => [k, bare(s)])) } }); $('saved').textContent = 'Saved'; me.saved = last; synced = true; keep() }
-  catch { $('saved').textContent = 'Kept on this device' }
+  try { await db.doc('votes/' + uid).set({ sessions: { ...stored, ...Object.fromEntries(Object.entries(all).map(([k, s]) => [k, bare(s)])) } }); $('saved').textContent = 'Saved'; me.saved = last; synced = true; pause = 4000; keep() }
+  catch { $('saved').textContent = 'Kept on this device'; again = setTimeout(save, pause); pause = Math.min(pause * 2, 120000) }
   saving = false; if (!$('done').hidden) finish(false); if (dirty) { dirty = false; save() }
 }
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s) }, unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
@@ -290,7 +304,11 @@ function finish(move = true) {
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('code').value); $('copy').textContent = 'Copied' } catch { $('code').select() } };
 
 /* Start */
-const freeSets = () => { const used = new Set([...Object.values(me.sessions), ...Object.values(stored)].map(s => s.set)); return D.sets.map((_, i) => i).filter(i => !used.has(i)) };
+// Sets this person has not had, and if possible ones nobody on this device has had.
+const freeSets = () => {
+  const past = [...Object.values(me.sessions), ...Object.values(stored)], used = l => new Set(l.map(s => s.set)), mine = used(past.filter(s => low(s.name) === low(me.name))), any = used(past);
+  const left = D.sets.map((_, i) => i).filter(i => !mine.has(i)), fresh = left.filter(i => !any.has(i)); return fresh.length ? fresh : left;
+};
 const picked = n => document.querySelector(`input[name=${n}]:checked`)?.value;
 const low = s => (s || '').trim().toLowerCase();
 function begin() { const free = freeSets(); me.cur = { sid: crypto.randomUUID().slice(0, 8), name: me.name.trim(), set: free[Math.floor(Math.random() * free.length)], level: me.level, gear: me.gear, started: new Date().toISOString(), after: me.revealed.includes(low(me.name)), ans: [], at: 0, drafts: {} }; keep(); show('test'); pair() }
@@ -367,10 +385,23 @@ $('lock').onsubmit = async e => {
 };
 $('refresh').onclick = () => results();
 document.querySelectorAll('.back').forEach(b => b.onclick = () => { show('intro'); canStart() });
+// People can write anything into their own document, so keep only what the test could have produced.
+function tidy(sessions) {
+  const text = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', of = (x, list) => list.includes(x) ? x : '', faults = x => Array.isArray(x) ? Object.keys(FAULTS).filter(k => x.includes(k)) : [], out = {};
+  for (const [sid, s] of Object.entries(sessions || {})) {
+    if (!Array.isArray(s?.ans)) continue;
+    const seen = new Set(), ans = s.ans.filter(t => {
+      if (typeof t?.a !== 'string' || typeof t.b !== 'string' || ![-2, -1, 0, 1, 2].includes(t.p) || seen.has(t.a + t.b)) return false;
+      seen.add(t.a + t.b); const A = key.clips[t.a], B = key.clips[t.b]; return !A || !B || A[1] === B[1];
+    }).slice(0, D.sets[0].length).map(t => ({ a: t.a, b: t.b, p: t.p, ta: faults(t.ta), tb: faults(t.tb), na: text(t.na, 600), nb: text(t.nb, 600), ms: t.ms > 0 && t.ms < 1e9 ? t.ms : null }));
+    out[sid] = { name: text(s.name, 60), level: of(s.level, ['native', 'fluent', 'some']), gear: of(s.gear, ['headphones', 'speakers', 'phone']), started: text(s.started, 40), done: s.done ? 'yes' : null, after: !!s.after, blind: Number.isInteger(s.blind) ? s.blind : null, ans };
+  }
+  return out;
+}
 async function results() {
   $('gate').hidden = true; $('open').hidden = false; $('verdict').textContent = 'Reading the answers';
   try {
-    const v = await vault.collection('votes').limit(1000).get(); docs = v.docs.map(d => ({ id: d.id, ...d.data() }));
+    const v = await vault.collection('votes').limit(1000).get(); docs = v.docs.map(d => ({ id: d.id, sessions: tidy(d.data().sessions) }));
     // The same set can arrive twice, saved and as a pasted code. Keep the fuller copy.
     const best = {}; for (const d of docs) for (const [sid, s] of Object.entries(d.sessions || {})) if (!best[sid] || s.ans.length > best[sid].n) best[sid] = { id: d.id, n: s.ans.length };
     for (const d of docs) d.sessions = Object.fromEntries(Object.entries(d.sessions || {}).filter(([sid]) => best[sid].id === d.id));
