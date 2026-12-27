@@ -148,9 +148,11 @@ blockquote{margin:0;padding:14px 0;border-top:1px solid var(--line)}blockquote p
 <section id="results" hidden>
   <div id="gate"><h1>The dashboard is sealed</h1><br>
     <p>Opening it shows which model is behind each clip. Do your own listening first: sets you start after this are marked and left out of the ranking.</p>
-    <form id="lock"><div><label for="admin">Your name, as you type it in the test</label><input type="text" id="admin" maxlength="60" required></div>
+    <form id="lock"><div id="userBox" hidden><label for="user" id="userLabel">Username</label><input type="text" id="user" maxlength="30" pattern="[A-Za-z0-9._\-]{3,30}" title="3 to 30 letters, numbers, dots or dashes" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+      <div><label for="admin">Your name in the listening test, if you took it</label><input type="text" id="admin" maxlength="60" autocomplete="off"></div>
       <div><label for="pw" id="pwLabel">Password</label><input type="password" id="pw" minlength="8" required autocomplete="current-password"></div>
-      <div id="pw2Box" hidden><label for="pw2">Password again</label><input type="password" id="pw2" autocomplete="new-password"></div></form>
+      <div id="pw2Box" hidden><label for="pw2">Password again</label><input type="password" id="pw2" autocomplete="new-password"></div>
+      <div id="oldBox" hidden><label for="old">Earlier dashboard password</label><input type="password" id="old" autocomplete="off"></div></form>
     <p class="mut small" id="lockMsg" role="status"></p>
     <p class="row"><button class="go" id="reveal" form="lock" disabled>Open the dashboard</button><button class="back">Back to the test</button></p></div>
   <div id="open" hidden>
@@ -161,7 +163,7 @@ blockquote{margin:0;padding:14px 0;border-top:1px solid var(--line)}blockquote p
     <div id="view" role="tabpanel"></div><div id="tip" role="tooltip" hidden></div>
   </div>
 </section>
-<footer class="small mut" id="foot"><p id="privacy">Your name, your answers and your feedback are saved, and the person running this test can read them.</p><button class="text" id="toResults" hidden>Dashboard</button><button class="text" id="admin-in" hidden>Admin</button></footer>
+<footer class="small mut" id="foot"><p id="privacy">Your name, your answers and your feedback are saved, and the person running this test can read them.</p><button class="text" id="toResults" hidden>Dashboard</button></footer>
 </main>
 <script src="stats.js"></script>
 <script src="dash.js"></script>
@@ -313,14 +315,15 @@ $('see').onclick = () => $('toResults').click();
 $('vol').onclick = () => { if (D) play('volume', D.sets[0][0][0], D.sets[0][0][1]) };
 
 /* Results, for editors: the answer key sits behind a read rule, so nobody else can load it */
-let docs, key, asr;
+let docs, key, asr, login, vault; // login: only outside claude.ai, where the admin signs in by username. vault: the database as the admin sees it
 $('toResults').onclick = async () => {
   show('results'); if (key) return results();
   $('admin').value ||= me.name; $('lockMsg').textContent = 'Checking the lock';
   try {
-    fresh = !(await db.doc('key/lock').get()).exists;
+    login = window.claude.own ? await window.claude.use('admin') : null; vault = login ? null : db; $('userBox').hidden = !login; $('user').required = !!login;
+    fresh = login ? !await login.isSet() : !(await db.doc('key/lock').get()).exists; if (login) $('userLabel').textContent = fresh ? 'Choose a username' : 'Username';
     $('pwLabel').textContent = fresh ? 'Choose a password, 8 characters or more' : 'Password'; $('pw').autocomplete = fresh ? 'new-password' : 'current-password'; $('pw2Box').hidden = !fresh; $('pw2').required = fresh;
-    $('lockMsg').textContent = fresh ? 'The password encrypts the answer key. Nobody can look it up later, so keep it somewhere safe.' : ''; $('reveal').disabled = false;
+    $('lockMsg').textContent = fresh ? (login ? 'This is set up once, and becomes the only login. ' : '') + 'The password encrypts the answer key. Nobody can look it up later, so keep it somewhere safe.' : ''; $('reveal').disabled = false;
   } catch { $('lockMsg').textContent = 'The dashboard could not be reached. Reload to try again.' }
 };
 /* box.json holds the answer key and transcripts, encrypted. Its secret sits in the database, itself encrypted
@@ -341,23 +344,33 @@ $('lock').onsubmit = async e => {
   e.preventDefault(); const pw = $('pw').value, say = m => { $('lockMsg').textContent = m; $('reveal').disabled = false };
   if (fresh && pw !== $('pw2').value) return say('The two passwords are different.');
   $('reveal').disabled = true; $('lockMsg').textContent = 'Opening';
+  if (login) try { vault = await login.login($('user').value, pw, fresh) } catch (e) { return say(/credential|password|user/.test(e.code) ? 'That username or password does not match.' : /too-many/.test(e.code) ? 'Too many tries. Wait a few minutes.' : /permission/.test(e.code) ? 'The dashboard already has an owner. Reload and log in.' : 'The login did not go through. Try again.') }
   try {
-    const [l, m] = await Promise.all(['lock', 'main'].map(x => db.doc('key/' + x).get()));
+    fresh = false; $('pw2Box').hidden = true; $('pw2').required = false;
+    const [l, m] = await Promise.all(['lock', 'main'].map(x => vault.doc('key/' + x).get()));
     let secret;
-    if (l.exists) { try { secret = await unseal(pw, l.data()) } catch { return say('That password does not match.') } }
-    else if (m.exists) { secret = m.data().box; await db.doc('key/lock').set(await seal(pw, secret)); await db.doc('key/main').delete() }
+    if (l.exists) { 
+      try { secret = await unseal(pw, l.data()) } catch {
+        if (!login) return say('That password does not match.');
+        // Logged in, but the key was locked with an earlier password. Ask for it once, then lock it with this one.
+        if (!$('old').value) { $('oldBox').hidden = false; $('old').focus(); return say('You are logged in. The answer key is still locked with the password you chose on the claude.ai dashboard. Enter it once, and from then on this login is enough.') }
+        try { secret = await unseal($('old').value, l.data()) } catch { return say('The earlier password does not match.') }
+        await vault.doc('key/lock').set(await seal(pw, secret));
+      }
+    }
+    else if (m.exists) { secret = m.data().box; await vault.doc('key/lock').set(await seal(pw, secret)); await vault.doc('key/main').delete() }
     else return say('The answer key has not been loaded yet.');
     ({ key, asr } = await openBox(secret));
   } catch { return say('The dashboard could not be opened. Try again.') }
-  $('pw').value = $('pw2').value = '';
-  const who = low($('admin').value); if (!me.revealed.includes(who)) me.revealed.push(who); for (const s of [me.cur, ...Object.values(me.sessions)]) if (s && !s.done && s.blind == null && low(s.name) === who) s.blind = s.ans.length; keep(); if (me.cur) save(); results();
+  $('pw').value = $('pw2').value = $('old').value = '';
+  const who = low($('admin').value); if (who && !me.revealed.includes(who)) me.revealed.push(who); for (const s of [me.cur, ...Object.values(me.sessions)]) if (s && !s.done && s.blind == null && low(s.name) === who) s.blind = s.ans.length; keep(); if (me.cur) save(); results();
 };
 $('refresh').onclick = () => results();
 document.querySelectorAll('.back').forEach(b => b.onclick = () => { show('intro'); canStart() });
 async function results() {
   $('gate').hidden = true; $('open').hidden = false; $('verdict').textContent = 'Reading the answers';
   try {
-    const v = await db.collection('votes').limit(1000).get(); docs = v.docs.map(d => ({ id: d.id, ...d.data() }));
+    const v = await vault.collection('votes').limit(1000).get(); docs = v.docs.map(d => ({ id: d.id, ...d.data() }));
     // The same set can arrive twice, saved and as a pasted code. Keep the fuller copy.
     const best = {}; for (const d of docs) for (const [sid, s] of Object.entries(d.sessions || {})) if (!best[sid] || s.ans.length > best[sid].n) best[sid] = { id: d.id, n: s.ans.length };
     for (const d of docs) d.sessions = Object.fromEntries(Object.entries(d.sessions || {}).filter(([sid]) => best[sid].id === d.id));
@@ -370,7 +383,7 @@ $('view').addEventListener('click', async e => {
   let ok = 0, bad = 0;
   for (const line of $('paste').value.split('\n').filter(x => x.trim())) try {
     const { lid, sid, s } = decode(line); if (!/^[\w-]{8,40}$/.test(lid) || !/^[\w-]{4,40}$/.test(sid) || !Array.isArray(s.ans)) throw 0;
-    const ref = db.doc('votes/code-' + lid), was = await ref.get(); await ref.set({ sessions: { ...(was.exists ? was.data().sessions : {}), [sid]: s } }); ok++;
+    const ref = vault.doc('votes/code-' + lid), was = await ref.get(); await ref.set({ sessions: { ...(was.exists ? was.data().sessions : {}), [sid]: s } }); ok++;
   } catch { bad++ }
   const said = `${ok} added` + (bad ? `, ${bad} not readable` : ''); if (ok) await results(); if ($('addMsg')) $('addMsg').textContent = said;
 });
@@ -393,6 +406,7 @@ const booted = fetch('trials.json').then(r => r.json()).then(d => {
   uid = await user.id(); editor = (await user.canEdit()) ?? false; $('toResults').hidden = !editor;
   if (uid) try { const s = await d.doc('votes/' + uid).get(); if (s.exists) stored = s.data().sessions || {}; db = d; if (me.cur?.ans.length || (me.last && me.saved !== me.last)) save() } catch {}
   if (editor) db = d;
+  if (location.hash === '#admin' && editor) $('toResults').click();
 })().catch(() => {});
 }
 </script></body></html>

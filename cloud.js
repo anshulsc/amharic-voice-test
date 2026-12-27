@@ -8,20 +8,31 @@ if (!window.claude?.use && (emulator || location.hostname.endsWith('.github.io')
   const sdk = x => import(`https://www.gstatic.com/firebasejs/13.5.1/firebase-${x}.js`);
   const ready = (async () => {
     const [{ initializeApp }, A, F] = await Promise.all([sdk('app'), sdk('auth'), sdk('firestore-lite')]);
-    const app = initializeApp(emulator ? { ...FIREBASE, projectId: 'demo-tts' } : FIREBASE), auth = A.getAuth(app), store = F.getFirestore(app);
-    if (emulator) { A.connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true }); F.connectFirestoreEmulator(store, 'localhost', 8080) }
-    await auth.authStateReady(); if (!auth.currentUser) await A.signInAnonymously(auth);
-    const doc = p => { const r = F.doc(store, p); return { get: async () => { const s = await F.getDoc(r); return { id: s.id, exists: s.exists(), data: () => s.data() } }, set: d => F.setDoc(r, d), delete: () => F.deleteDoc(r) } };
-    const collection = c => ({ limit: n => ({ get: async () => ({ docs: (await F.getDocs(F.query(F.collection(store, c), F.limit(n)))).docs.map(s => ({ id: s.id, data: () => s.data() })) }) }) });
-    const canEdit = async () => { if (auth.currentUser.isAnonymous) return false; try { await doc('key/lock').get(); return true } catch { return false } };
-    const admin = document.getElementById('admin-in');
-    if (location.hash === '#admin' && !await canEdit()) {
-      admin.hidden = false; if (!auth.currentUser.isAnonymous) admin.textContent = 'This account cannot open the dashboard. Use another';
-      admin.onclick = async () => { try { await A.signInWithPopup(auth, new A.GoogleAuthProvider()); location.reload() } catch (e) { console.warn(e.code || e.message); if (!/popup-closed|cancelled/.test(e.code)) admin.textContent = 'Sign-in did not work. Try again' } };
+    const config = emulator ? { ...FIREBASE, projectId: 'demo-tts' } : FIREBASE;
+    // Listeners get an anonymous login that stays in their browser. The admin login is separate and ends with the page.
+    const open = (name, persistence) => {
+      const app = initializeApp(config, name), auth = A.initializeAuth(app, { persistence }), store = F.getFirestore(app);
+      if (emulator) { A.connectAuthEmulator(auth, 'http://localhost:9099', { disableWarnings: true }); F.connectFirestoreEmulator(store, 'localhost', 8080) }
+      const doc = p => { const r = F.doc(store, p); return { get: async () => { const s = await F.getDoc(r); return { id: s.id, exists: s.exists(), data: () => s.data() } }, set: d => F.setDoc(r, d), delete: () => F.deleteDoc(r) } };
+      const collection = c => ({ limit: n => ({ get: async () => ({ docs: (await F.getDocs(F.query(F.collection(store, c), F.limit(n)))).docs.map(s => ({ id: s.id, data: () => s.data() })) }) }) });
+      return { auth, db: { doc, collection } };
+    };
+    const me = open('listener', [A.indexedDBLocalPersistence, A.browserLocalPersistence]);
+    await me.auth.authStateReady(); if (!me.auth.currentUser) await A.signInAnonymously(me.auth);
+    let boss;
+    // Firebase logins are email addresses, so the username becomes one that can never receive mail.
+    // Whoever sets up first owns the dashboard. The rules refuse any later claim.
+    async function login(username, password, first) {
+      boss ||= open('admin', A.inMemoryPersistence);
+      const id = [boss.auth, `${username.trim().toLowerCase()}@listening-test.invalid`, password];
+      if (first) { await A.createUserWithEmailAndPassword(...id).catch(e => { if (e.code !== 'auth/email-already-in-use') throw e; return A.signInWithEmailAndPassword(...id) }); await boss.db.doc('admin/owner').set({ uid: boss.auth.currentUser.uid }) }
+      else await A.signInWithEmailAndPassword(...id);
+      return boss.db;
     }
-    return { db: { doc, collection }, user: { id: async () => auth.currentUser.uid, canEdit } };
+    return { db: me.db, user: { id: async () => me.auth.currentUser.uid, canEdit: async () => location.hash === '#admin' }, admin: { login, isSet: async () => (await me.db.doc('admin/owner').get()).exists } };
   })();
   ready.catch(e => console.warn('Answers stay on this device:', e.code || e.message));
-  window.claude = { use: n => ready.then(r => r[n], () => null) };
+  addEventListener('hashchange', () => location.reload());
+  window.claude = { own: true, use: n => ready.then(r => r[n], () => null) };
 }
 }
