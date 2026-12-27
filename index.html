@@ -60,7 +60,7 @@ summary::-webkit-details-marker{display:none}
 #opts input:checked{border-color:var(--ac);background:var(--ac);box-shadow:inset 0 0 0 4px var(--bg)}
 
 .foot{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
-#test .foot{position:sticky;bottom:0;z-index:2;background:var(--bg);border-top:1px solid var(--line);padding:14px 0;margin-top:24px}#hint{margin:0 auto 0 0;color:var(--mut)}#next{min-width:9em}
+#test .foot{position:sticky;bottom:0;z-index:2;background:var(--bg);border-top:1px solid var(--line);padding:14px 0;margin-top:24px}#hint{margin:0 auto 0 0;color:var(--mut)}#hint.warn,#hint.good{color:var(--ac);font-weight:500}#hint.good{color:var(--ink)}#next{min-width:9em}
 #two textarea{min-height:64px;margin-top:8px;text-align:left}
 textarea{width:100%;min-height:88px;padding:12px;border:1px solid var(--line);border-radius:6px;background:none;font-size:16px}
 .scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th{font-weight:500;color:var(--mut);text-align:left}th,td{padding:10px 16px 10px 0;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
@@ -227,13 +227,18 @@ function leave() {
   }
   delete me.cur.drafts[me.cur.at]; keep();
 }
-function go(n) { leave(); me.cur.at = n; keep(); pair(); save(); scrollTo(0, 0) }
+const tell = (text, kind) => { $('hint').textContent = text; $('hint').className = kind };
+function go(n) {
+  const from = me.cur.at, begun = draft.heard[0] || draft.heard[1] || draft.p !== null; leave(); const ok = given() >= 0;
+  me.cur.at = n; keep(); pair(); save(); scrollTo(0, 0);
+  if (ok) tell(`✓ Pair ${from + 1} saved`, 'good'); else if (begun) tell(`Pair ${from + 1} not saved. It is not finished`, 'warn');
+}
 function paintSide(s) { const el = $('two').children[s]; if (!el) return; el.querySelector('.p').style.strokeDashoffset = draft.heard[s] ? 0 : 101; el.querySelector('.st').textContent = draft.heard[s] ? 'Heard. Tap to replay' : 'Tap to listen' }
 const lacks = () => !draft.heard[0] ? 0 : !draft.heard[1] ? 1 : null; // the side still to be heard to its end
 function ready() {
   const l = lacks(), full = l === null && draft.p !== null, last = nextOpen() === null;
-  $('hint').textContent = l !== null ? (on === l ? `Playing ${'AB'[l]}` : `Listen to ${'AB'[l]} to the end`) : full ? (given() < 0 ? 'Ready to save' : 'This pair is done') : 'Now choose one';
-  $('next').textContent = last ? 'Finish' : 'Next pair'; $('next').disabled = last && !full; $('next').classList.toggle('go', full);
+  $('hint').textContent = l !== null ? (on === l ? `Playing ${'AB'[l]}` : `Listen to ${'AB'[l]} to the end`) : full ? (given() < 0 ? 'Not saved yet. Press Save or Next pair' : '✓ This pair is saved') : '✓ You listened to both. Now choose one';
+  $('next').textContent = last ? 'Finish' : 'Next pair'; $('hint').className = ''; $('next').classList.toggle('go', full);
 }
 function pair() {
   const all = D.sets[me.cur.set].length;
@@ -260,15 +265,17 @@ for (const ev of ['click', 'change']) {
   $('opts').addEventListener(ev, e => { if (e.target.type === 'radio') { draft.p = +e.target.value; keep(); ready() } });
   $('two').addEventListener(ev, e => { if (e.target.type === 'checkbox') { const s = e.target.dataset.s; draft.t[s] = [...$('two').children[s].querySelectorAll('input:checked')].map(x => x.value); keep() } });
 }
-// Next always moves on. A pair that is not finished stays open on the map and comes round again.
+// Next moves on only from a finished pair. Otherwise it says what is missing.
+const missing = () => { const [a, b] = draft.heard; return !a && !b ? 'You have not listened to both clips to the end' : !a || !b ? `You have not listened to ${a ? 'B' : 'A'} to the end` : draft.p === null ? 'Choose which one sounds more natural' : '' };
+const warn = () => tell(`Not saved yet. ${missing()}.`, 'warn');
 $('next').onclick = () => {
+  if (missing()) return warn();
   const n = nextOpen(); if (n !== null) return go(n);
-  if (lacks() !== null || draft.p === null) return;
   leave();
   me.cur.done = new Date().toISOString(); me.last = me.cur.sid; const s = me.cur; me.sessions[s.sid] = s; me.cur = null; keep(); finish(); save();
 };
 $('prev').onclick = () => go(me.cur.at - 1);
-$('keep').onclick = () => { leave(); pair(); save(); $('hint').textContent = given() >= 0 ? `Pair ${me.cur.at + 1} saved` : `Kept unfinished. ${lacks() !== null ? `Listen to ${'AB'[lacks()]} to the end` : 'Now choose one'}` };
+$('keep').onclick = () => { leave(); pair(); save(); if (missing()) warn(); else tell(`✓ Pair ${me.cur.at + 1} saved`, 'good') };
 addEventListener('keydown', e => {
   if ($('test').hidden || e.target.tagName === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const k = e.key.toLowerCase();
