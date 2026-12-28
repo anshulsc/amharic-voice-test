@@ -12,7 +12,7 @@
 <section id="intro">
   <h1>Which voice sounds more natural?</h1>
   <ol id="how"><li><b>Listen</b><span>Two computer voices, A and B, read the same Amharic sentence.</span></li><li><b>Choose</b><span>Pick the one that sounds more like a real person speaking.</span></li><li><b>Go on</b><span>Press Next. Your answers save by themselves.</span></li></ol>
-  <p class="mut">Judge how natural the speech is, not whether you like the voice. There are <span id="size">34 pairs</span>, about 12 minutes. You can stop and come back on this device.</p>
+  <p class="mut">Judge how natural the speech is, not whether you like the voice. There are <span id="size">34 pairs, about 12 minutes</span>. You can stop and come back on this device.</p>
   <div class="ask">
     <div id="who"><label for="name">Your name</label><input type="text" id="name" maxlength="60" autocomplete="name"></div>
     <fieldset id="f_level"><legend>Your Amharic</legend><div class="pills">
@@ -27,9 +27,16 @@
   <div class="row"><button class="go" id="start" disabled>Start</button><button id="vol">Test my sound</button><span class="mut small" id="need" role="status">Fill in all three to start.</span></div>
 </section>
 
+<section id="hub" hidden>
+  <h1 id="hubTitle">Your tasks</h1>
+  <p class="mut">Each task compares two voices, in the same way. Do them one after the other or on different days. Your place is kept on this device.</p>
+  <div class="tasklist"></div>
+  <p class="row"><button id="hubOther">Next person</button></p>
+</section>
+
 <section id="test" hidden>
   <div id="top"><span id="pos"></span><span id="saved" role="status"></span><button class="text" id="openMap">All pairs</button><button class="text" id="quit">Stop for now</button></div>
-  <div id="bar"><i></i></div>
+  <div id="bar"></div><p id="overall" class="small mut" hidden></p>
   <div id="say"><p id="line" lang="am"></p><p id="en"></p></div>
   <div id="two"></div>
   <fieldset id="scale"><legend id="q">Which one sounds more natural?</legend><div id="opts"></div></fieldset>
@@ -48,6 +55,7 @@
   <h1 id="thanks">Thank you</h1>
   <p id="doneMsg" class="big-p"></p>
   <div id="codeBox" hidden><textarea id="code" readonly aria-label="Your answer code"></textarea><p><button class="go" id="copy">Copy my answers</button></p></div>
+  <div class="tasklist"></div>
   <p class="row"><button class="go" id="resume" hidden>Carry on</button><button id="more">Do another set</button><button id="other">Next person</button><button id="see" hidden>See results</button></p>
 </section>
 
@@ -65,7 +73,7 @@
     <div class="top"><button class="text back">Back to the test</button><span class="row"><button class="text" id="refresh">Refresh</button><button class="text" id="csv">Export answers</button><button class="text" id="clipCsv">Export audio list</button></span></div>
     <h1 id="verdict"></h1><p id="basis" class="mut" role="status"></p>
     <div id="tabs" role="tablist" aria-label="Dashboard views"></div>
-    <div id="filters"><select id="fWho" aria-label="Listener"></select><select id="fUse" aria-label="Which answers"></select><select id="fVoice" aria-label="Voice"></select><select id="fKind" aria-label="Kind of sentence"></select><button class="text" id="fClear" hidden>Clear filters</button></div>
+    <div id="filters"><select id="fTask" aria-label="Task"></select><select id="fWho" aria-label="Listener"></select><select id="fUse" aria-label="Which answers"></select><select id="fVoice" aria-label="Voice"></select><select id="fKind" aria-label="Kind of sentence"></select><button class="text" id="fClear" hidden>Clear filters</button></div>
     <div id="view" role="tabpanel"></div><div id="tip" role="tooltip" hidden></div>
     <div id="player" hidden><button id="plStop">Stop</button><div><span id="plName" class="small"></span><div id="plBar"><i></i></div></div></div>
   </div>
@@ -73,6 +81,7 @@
 <footer class="small mut" id="foot"><p id="privacy">Your name, your answers and your feedback are saved, and the person running this test can read them.</p><button class="text" id="toResults" hidden>Dashboard</button></footer>
 </main>
 <script src="js/stats.js"></script>
+<script src="js/sets.js"></script>
 <script src="js/dash.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/app.js"></script>

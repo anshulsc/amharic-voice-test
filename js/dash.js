@@ -1,19 +1,24 @@
 // The admin dashboard: one set of filters, six views, for everyone or for one listener.
 // Everything that comes from listeners, the key or the transcripts goes through esc() before it is drawn.
-function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
+function makeDashboard({ $, esc, tasks, taskOf, D, FAULTS, play, stop, playing }) {
   const pct = x => Math.round(100 * x) + '%', one = x => (100 * x).toFixed(1) + '%', cap = s => s ? s[0].toUpperCase() + s.slice(1) : '';
   const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, med = v => { const s = [...v].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null };
   const WHY = { kept: 'Counted', open: 'No hidden check yet', failed: 'Failed a hidden check', notFluent: 'Not fluent', after: 'Knew the models' };
   const CHOICE = ['A much better', 'A slightly better', 'No difference', 'B slightly better', 'B much better'];
-  const VIEWS = { overview: 'Overview', listeners: 'Listeners', audio: 'Audio', clarity: 'Clarity', feedback: 'Feedback', about: 'About' };
-  const S = { view: 'overview', who: '', use: null, voice: '', cat: '', sort: '', q: '' };
+  const VIEWS = { overview: 'Overview', tasks: 'Tasks', listeners: 'Listeners', audio: 'Audio', clarity: 'Clarity', feedback: 'Feedback', about: 'About' };
+  const S = { view: 'overview', task: '', plan: null, note: '', who: '', use: null, voice: '', cat: '', sort: '', q: '' };
   // Listeners the admin has unticked, such as their own trial runs. Kept in this browser. Their answers are never deleted.
   const OUT = 'tts-dash-left-out';
   let out = new Set(); try { out = new Set(JSON.parse(localStorage.getItem(OUT) || '[]')) } catch {}
   const leaveOut = (list, on) => { for (const w of list) on ? out.add(w) : out.delete(w); try { localStorage.setItem(OUT, JSON.stringify([...out])) } catch {} };
   const whoIs = (d, s) => `${d.id}|${(s.name || '').trim().toLowerCase()}`; // as in stats.js
   const gone = () => new Set(everybody.people.map(p => p.who).filter(w => out.has(w))).size;
-  let docs, chosen, everybody, key, asr, R, G, models, mounted = false;
+  // Answers from sets that are in no current task are kept under 'old'.
+  const idOf = set => taskOf(set)?.id || 'old', several = () => tasks().length > 1, inTask = (list, id) => list.map(d => ({ ...d, sessions: Object.fromEntries(Object.entries(d.sessions).filter(([, s]) => !id || idOf(s.set) === id)) }));
+  const modelsIn = t => t.models || [...new Set(D().sets.slice(t.from, t.to).flat().flatMap(([, a, b]) => [a, b]).map(c => key.clips[c]?.[0]).filter(m => m && m !== '!'))].sort((x, y) => Object.keys(key.names).indexOf(x) - Object.keys(key.names).indexOf(y));
+  const title = t => modelsIn(t).map(m => key.names[m] || m).join(' vs '), titleHtml = t => modelsIn(t).map(m => dot(m) + label(m)).join(' <span class="mut">vs</span> ');
+  const plain = id => { const t = tasks().find(t => t.id === id); return t ? title(t) : 'Earlier sets' };
+  let docs, counted, byTask, chosen, everybody, key, asr, R, G, models, mounted = false;
 
   // A model keeps its colour in every view, whatever is filtered or ranked.
   const hue = m => `--c:var(--m${Object.keys(key.names).indexOf(m) % 6})`, label = m => esc(key.names[m] || m);
@@ -28,9 +33,9 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
 
   // Two models: one bar split between them. More: a dot for each on a 0 to 100% line, one line per model.
   function share(rows) {
-    const t = tally(rows), n = rows.length;
+    const t = tally(rows), n = rows.length, had = models.filter(m => t[m].n);
     if (!n) return '<span class="mut small">No answers</span>';
-    if (models.length === 2) { const [x, y] = models, s = t[x].w / t[x].n; return `<div class="split" ${tip(`${key.names[x]} ${pct(s)}, ${key.names[y]} ${pct(1 - s)}, from ${many(n, 'answer')}. Ties count as half each.`)}><b>${pct(s)}</b><div>${s > 0 ? `<i style="${hue(x)};flex:${s}"></i>` : ''}${s < 1 ? `<i style="${hue(y)};flex:${1 - s}"></i>` : ''}</div><b>${pct(1 - s)}</b></div>` }
+    if (had.length === 2) { const [x, y] = had, s = t[x].w / t[x].n; return `<div class="split" ${tip(`${key.names[x]} ${pct(s)}, ${key.names[y]} ${pct(1 - s)}, from ${many(n, 'answer')}. Ties count as half each.`)}><b>${pct(s)}</b><div>${s > 0 ? `<i style="${hue(x)};flex:${s}"></i>` : ''}${s < 1 ? `<i style="${hue(y)};flex:${1 - s}"></i>` : ''}</div><b>${pct(1 - s)}</b></div>` }
     return models.filter(m => t[m].n).map(m => `<div class="track" ${tip(`${key.names[m]} preferred ${pct(t[m].w / t[m].n)} of ${many(t[m].n, 'answer')}`)}><u style="${hue(m)};left:${100 * t[m].w / t[m].n}%"></u></div>`).join('');
   }
   const shareRows = list => `<div class="rows">${list.map(([name, rows, attr]) => `<div class="srow"><span>${attr ? `<button class="text" ${attr}>${name}</button>` : name}</span><div>${share(rows)}</div><small>${rows.length}</small></div>`).join('')}</div>`;
@@ -43,15 +48,16 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
   const groupsOf = rows => { const v = [...new Set(rows.map(r => r.voice))].sort(), c = [...new Set(rows.map(r => r.cat))]; return [...v.map(k => [`${cap(esc(k))} voice`, rows.filter(r => r.voice === k)]), ...c.map(k => [cap(esc(k)), rows.filter(r => r.cat === k)])] };
   const figure = (v, l, t, extra = '') => `<div><span>${l}</span><b>${v}</b>${extra}${t ? `<small>${t}</small>` : ''}</div>`;
   const meter = (n, max, what) => `<div class="meter" role="img" aria-label="${esc(what)}"><i style="width:${Math.min(100, 100 * n / max)}%"></i></div>`;
-  const setSize = () => D().sets[D().from || 0].length;
+  const setSize = (n = tasks()[0].from) => (D().sets[n] || D().sets[0]).length;
   function figures(rows, all) {
     const rep = all.filter(a => a.type === 'repeat'), agree = rep.filter(a => a.same).length, side = rows.filter(r => r.p), a = side.filter(r => r.p < 0).length, t = med(rows.map(r => r.ms).filter(Boolean)), done = R.people.filter(p => p.done).length;
     return `<div class="figs">${S.who ? '' : figure(G.enough ? G.listeners : `${G.listeners}<em> of ${MIN_LISTENERS}</em>`, 'Listeners counted', G.enough ? `Enough, ${MIN_LISTENERS} are needed` : 'Needed for a verdict', meter(G.listeners, MIN_LISTENERS, `${G.listeners} of ${MIN_LISTENERS} listeners`))}${figure(rows.length, 'Comparisons', `${rows.filter(r => !r.p).length} said no difference`)}${figure(`${done}<em> of ${R.people.length}</em>`, 'Sets finished', `${setSize()} pairs in a set`)}${figure(rep.length ? pct(agree / rep.length) : '–', 'Same answer on repeats', rep.length ? `${agree} of ${rep.length}` : 'Two repeats in each full set')}${figure(side.length ? pct(a / side.length) : '–', 'Chose side A', 'Should sit near 50%')}${figure(t ? Math.round(t / 1000) + ' s' : '–', 'Typical time per pair', '')}</div>`;
   }
   // What the person running the test should know or do next. Always about the whole group, whatever is filtered.
   function advice() {
-    const all = analyse(chosen, key, { reps: 0 }), u = all.used, list = [], add = (level, text) => list.push([level, text]), need = MIN_LISTENERS - all.listeners;
-    if (need > 0) add('todo', `Invite ${many(need, 'more listener')} who are native or fluent. A verdict needs ${MIN_LISTENERS}.`);
+    const all = analyse(counted, key, { reps: 0 }), u = all.used, list = [], add = (level, text) => list.push([level, text]), need = MIN_LISTENERS - all.listeners;
+    if (several()) for (const { t, r } of byTask) r.listeners < MIN_LISTENERS ? add('todo', `${titleHtml(t)} has ${r.listeners} of the ${MIN_LISTENERS} listeners it needs.`) : add('good', `${titleHtml(t)} has ${many(r.listeners, 'listener')}, enough for a verdict.`);
+    else if (need > 0) add('todo', `Invite ${many(need, 'more listener')} who are native or fluent. A verdict needs ${MIN_LISTENERS}.`);
     else add('good', `${many(all.listeners, 'listener')} counted, enough for a verdict.`);
     if (u.open) add('todo', `${many(u.open, 'set')} stopped before the first hidden check, so ${u.open === 1 ? 'it does' : 'they do'} not count yet. Ask ${u.open === 1 ? 'that listener' : 'those listeners'} to carry on.`);
     if (u.failed) add('warn', `${many(u.failed, 'set')} failed a hidden check and ${u.failed === 1 ? 'is' : 'are'} left out. If this keeps happening, ask about their headphones.`);
@@ -63,6 +69,38 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
     if (all.unknown) add('warn', `${many(all.unknown, 'clip')} missing from the answer key.`);
     const mark = { good: ['✓', 'Good'], todo: ['→', 'To do'], warn: ['!', 'Check'] };
     return `<ul class="advice">${list.map(([l, t]) => `<li class="${l}"><b>${mark[l][0]} ${mark[l][1]}</b><span>${t}</span></li>`).join('')}</ul><p><button id="invite">Copy an invitation to send</button></p>`;
+  }
+  // One line for each task. Every task is judged alone, with intervals widened for the number of tasks.
+  const taskTable = () => `<div>${byTask.map(({ t, r }) => {
+    const p = r.pairs.length === 1 ? r.pairs[0] : null, win = p?.clear ? `${dot(p.a)}${label(p.a)} sounds more natural` : r.pairs.length > 1 && r.best ? `${dot(r.ranking[0].id)}${label(r.ranking[0].id)} sounds the most natural` : r.enough ? 'No clear winner' : `${r.listeners} of ${MIN_LISTENERS} listeners`;
+    return `<div class="trow"><div><b>${titleHtml(t)}</b><small>${many(r.rows.length, 'comparison')}. ${r.used.finished} of ${many(r.people.length, 'set')} finished</small></div><div>${share(r.rows)}</div><div class="state ${p?.clear || r.best ? 'yes' : ''}">${win}${p?.ci ? `<small>${label(p.a)} preferred ${pct(p.p)}, interval ${pct(p.ci[0])} to ${pct(p.ci[1])}</small>` : ''}</div><button data-task="${esc(t.id)}">See results</button></div>` }).join('')}</div>`;
+  // Models can only be ranked together when comparisons link them all, directly or through others.
+  function linked() {
+    const ids = R.ranking.map(x => x.id), seen = new Set(ids.slice(0, 1));
+    for (let grew = true; grew;) { grew = false; for (const p of R.pairs) if (p.n && seen.has(p.a) !== seen.has(p.b)) { seen.add(p.a).add(p.b); grew = true } }
+    return seen.size === ids.length;
+  }
+  // Choosing the tasks. Nothing changes for listeners until the file is on GitHub.
+  function planner() {
+    S.plan ||= tasks().map(t => ({ ...t }));
+    const all = Object.keys(key.names).filter(m => m !== '!' && Object.values(key.current).some(c => c[m])), pick = (id, i, what) => `<select id="${id}" aria-label="${what}">${all.map((m, k) => `<option value="${esc(m)}" ${k === i ? 'selected' : ''}>${label(m)}</option>`).join('')}</select>`;
+    const changed = S.plan.some(t => t.models) || S.plan.length !== tasks().length, repo = location.hostname.endsWith('.github.io') ? `https://github.com/${location.hostname.split('.')[0]}/${location.pathname.split('/')[1]}/upload/main/data` : '';
+    return `<ol class="plan">${S.plan.map((t, i) => `<li><span>${titleHtml(t)}${t.models ? ' <small>new</small>' : ''}</span><button class="text" data-drop="${i}" aria-label="Remove ${esc(title(t))}">Remove</button></li>`).join('')}</ol>
+      <div class="row add">${pick('mA', 0, 'First model')}<span class="mut">against</span>${pick('mB', 1, 'Second model')}<button id="addTask">Add task</button>${all.length > 2 ? '<button id="addAll">Add every pair</button>' : ''}</div>
+      <p class="small" role="status" id="planNote">${esc(S.note)}</p>
+      <p class="row"><button class="go" id="makeTasks" ${changed && S.plan.length ? '' : 'disabled'}>Download the new test</button>${changed ? '<button class="text" id="undoPlan">Undo changes</button>' : ''}</p>
+      <p class="mut small">This saves a file called trials.json. To put it online, ${repo ? `<a href="${esc(repo)}" target="_blank" rel="noopener">open the data folder on GitHub</a>` : 'open the data folder of your repository on GitHub'}, drop the file there and choose Commit changes. Listeners see the new tasks about a minute later. Removing a task hides it from listeners and keeps its answers.</p>`;
+  }
+  async function makeTasks() {
+    const say = t => { S.note = t; draw() };
+    try {
+      const now = await (await fetch('data/trials.json', { cache: 'no-store' })).json();
+      if (now.sets.length !== D().sets.length || JSON.stringify(now.tasks) !== JSON.stringify(D().tasks)) return say('The test has changed since this page was opened. Reload, then choose the tasks again.');
+      const { pack, from, ...rest } = now, sets = [...now.sets];
+      const list = S.plan.map(t => { if (!t.models) return { id: t.id, from: t.from, to: t.to }; const start = sets.length; sets.push(...makeSets(key, t.models, now.texts)); return { id: 's' + start, from: start, to: sets.length } });
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify({ ...rest, sets, tasks: list })], { type: 'application/json' })); a.download = 'trials.json'; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+      say(`Saved a test with ${many(list.length, 'task')}. The file must keep the name trials.json.`);
+    } catch (e) { say(e.message) }
   }
   // Sets started on each day, from the first to the latest, at most the last 30 days.
   function activity() {
@@ -87,12 +125,17 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
       if (!R.rows.length) return everybody.people.length ? figures(R.rows, R.all) + `<div class="grid">${panel('What to do next', '', advice(), true)}</div>` + empty('No comparisons match these filters.') : empty( 'No answers yet. Share the page with Amharic speakers and they will appear here.');
       const clearer = R.rows.map(r => { const c = key.current[r.sentence], x = asr.clips[c?.[r.a]], y = asr.clips[c?.[r.b]]; return x && y && r.p ? Math.sign(x.w[0] - y.w[0]) * Math.sign(r.p) : 0 }).filter(Boolean), clear = clearer.filter(x => x > 0).length;
       return figures(R.rows, R.all) + `<div class="grid">` +
-        panel('How often each model is preferred', `Chance of being chosen over another model. The dashed line is an even match.${R.enough ? ' The band is the 95% interval.' : ''}`, R.ranking.map(x => `<div class="rank"><b>${dot(x.id)}${label(x.id)}</b><output>${pct(x.share)}</output><div class="track" ${tip(`${key.names[x.id]}: ${pct(x.share)}${x.ci ? `, 95% interval ${pct(x.ci[0])} to ${pct(x.ci[1])}` : ''}`)}>${x.ci ? `<i style="${hue(x.id)};left:${100 * x.ci[0]}%;width:${100 * (x.ci[1] - x.ci[0])}%"></i>` : ''}<u style="${hue(x.id)};left:${100 * x.share}%"></u></div></div>`).join('')) +
+        (several() && !S.task && !S.who ? panel('Results by task', 'Each task is judged on its own. Intervals are widened for the number of tasks.', taskTable(), true) : '') +
+        (!linked() ? '' : panel('How often each model is preferred', `Chance of being chosen over another model. The dashed line is an even match.${R.enough ? ' The band is the 95% interval.' : ''}`, R.ranking.map(x => `<div class="rank"><b>${dot(x.id)}${label(x.id)}</b><output>${pct(x.share)}</output><div class="track" ${tip(`${key.names[x.id]}: ${pct(x.share)}${x.ci ? `, 95% interval ${pct(x.ci[0])} to ${pct(x.ci[1])}` : ''}`)}>${x.ci ? `<i style="${hue(x.id)};left:${100 * x.ci[0]}%;width:${100 * (x.ci[1] - x.ci[0])}%"></i>` : ''}<u style="${hue(x.id)};left:${100 * x.share}%"></u></div></div>`).join(''))) +
         panel('How strong the preference is', 'Every answer, from one end of the scale to the other.', R.pairs.map(split5).join('')) +
         (S.who ? '' : panel('What to do next', '', advice(), true)) +
         panel('Where each model wins', 'Share of comparisons won, with ties as half. The number on the right is how many answers each row has. Rows with few answers can swing a lot.', legend() + shareRows(groupsOf(R.rows)) + asTable(['', ...models.map(m => key.names[m]), 'Answers'], groupsOf(R.rows).map(([n, l]) => { const t = tally(l); return [n, ...models.map(m => t[m].n ? pct(t[m].w / t[m].n) : ''), l.length] })), true) +
         (clearer.length ? panel('Do clearer clips win?', '', `<p class="big">${pct(clear / clearer.length)}</p><p>of the time, listeners preferred the clip with fewer word errors, in the ${many(clearer.length, 'comparison')} where the two clips differed. Near 50% would mean that word errors say little about what people prefer.</p>`, true) : '') +
-        panel('Head to head', '', table(['Pair', 'First preferred', '95% interval, widened', 'Answers', 'Verdict'], R.pairs.map(p => [`${p.x} over ${p.y}`, pct(p.p), p.ci ? `${pct(p.ci[0])} to ${pct(p.ci[1])}` : `Needs ${MIN_LISTENERS} listeners`, p.n, p.clear ? 'Better' : 'Not settled'])), true) + '</div>';
+        panel('Head to head', '', table(['Pair', 'First preferred', '95% interval, widened', 'Answers', 'Verdict'], R.pairs.filter(p => p.n).map(p => [`${p.x} over ${p.y}`, pct(p.p), p.ci ? `${pct(p.ci[0])} to ${pct(p.ci[1])}` : `Needs ${MIN_LISTENERS} listeners`, p.n, p.clear ? 'Better' : 'Not settled'])), true) + '</div>';
+    },
+
+    tasks() {
+      return '<div class="grid">' + panel('Results by task', 'Every listener does one set of each task. They see only "Task 1", "Task 2" and so on, each person in an order of their own.', taskTable(), true) + panel('Choose the tasks', 'Compare any two models. The same people can do all of the tasks.', planner(), true) + '</div>';
     },
 
     listeners() {
@@ -101,7 +144,7 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
       if (!n) return empty('Nobody has started yet.');
       return `<div class="grid">` + panel('Everyone who has listened', 'Untick anyone whose answers you do not want, such as your own trial runs. They leave every result and export, but nothing is deleted and you can tick them again. Choose a name to see that person alone.', `<p class="row pick"><b>${n - off} of ${n} included</b><button data-all="in" ${off ? '' : 'disabled'}>Include everyone</button><button data-all="out" ${off === n ? 'disabled' : ''}>Untick everyone</button></p>` + legend() + `<div class="ppl">${Object.entries(by).map(([who, sets]) => {
         const all = everybody.all.filter(a => a.listener === who), rows = all.filter(a => a.type === 'pair'), rep = all.filter(a => a.type === 'repeat'), checks = sets.reduce((n, s) => n + s.checks, 0), t = med(rows.map(r => r.ms).filter(Boolean));
-        return `<div class="prow ${out.has(who) ? 'off' : ''}"><input type="checkbox" data-in="${esc(who)}" ${out.has(who) ? '' : 'checked'} aria-label="Include ${esc(sets[0].name || 'No name')} in the results"><div><button class="text name" data-who="${esc(who)}">${esc(sets[0].name || 'No name')}</button><small>${esc(cap(sets[0].level))}, ${esc(sets[0].gear || 'device not given')}</small></div><div>${sets.map(s => `<div class="prog" ${tip(`${s.answers} of ${setSize()} pairs${s.done ? ', finished' : ''}`)}>${meter(s.answers, setSize(), `${s.answers} of ${setSize()} pairs`)}<small>${s.answers}/${setSize()}</small></div>`).join('')}</div><div>${share(rows)}</div><small>${t ? `${Math.round(t / 1000)} s a pair<br>` : ''}${checks ? `${sets.every(s => s.passed) ? 'Passed' : 'Failed one of'} ${many(checks, 'hidden check')}` : 'No hidden check yet'}${rep.length ? `, repeats ${rep.filter(a => a.same).length} of ${rep.length}` : ''}</small><span class="state ${!out.has(who) && sets.some(s => s.why === 'kept') ? 'yes' : ''}">${out.has(who) ? 'Left out by you' : [...new Set(sets.map(s => WHY[s.why]))].join(', ')}</span></div>` }).join('')}</div>`, true) + panel('Sets started each day', '', activity(), true) + '</div>';
+        return `<div class="prow ${out.has(who) ? 'off' : ''}"><input type="checkbox" data-in="${esc(who)}" ${out.has(who) ? '' : 'checked'} aria-label="Include ${esc(sets[0].name || 'No name')} in the results"><div><button class="text name" data-who="${esc(who)}">${esc(sets[0].name || 'No name')}</button><small>${esc(cap(sets[0].level))}, ${esc(sets[0].gear || 'device not given')}</small></div><div>${progress(sets)}</div><div>${share(rows)}</div><small>${t ? `${Math.round(t / 1000)} s a pair<br>` : ''}${checks ? `${sets.every(s => s.passed) ? 'Passed' : 'Failed one of'} ${many(checks, 'hidden check')}` : 'No hidden check yet'}${rep.length ? `, repeats ${rep.filter(a => a.same).length} of ${rep.length}` : ''}</small><span class="state ${!out.has(who) && sets.some(s => s.why === 'kept') ? 'yes' : ''}">${out.has(who) ? 'Left out by you' : [...new Set(sets.map(s => WHY[s.why]))].join(', ')}</span></div>` }).join('')}</div>`, true) + panel('Sets started each day', '', activity(), true) + '</div>';
     },
 
     clarity() {
@@ -162,6 +205,14 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
     $('plName').innerHTML = `${m === '!' ? 'Deliberately broken clip' : dot(m) + label(m)}, ${esc(key.voices[i])}. <span class="t">${esc(D().texts[i] || i)}</span>`;
   }
 
+  // How far one person is. With several tasks: each task, begun or not, and all of them together.
+  function progress(sets) {
+    const line = (n, max, name) => `<div class="prog" ${tip(`${name ? name + ': ' : ''}${n} of ${max} pairs`)}>${meter(n, max, `${name} ${n} of ${max} pairs`)}<small>${n}/${max}</small></div>`;
+    if (!several()) return sets.map(s => line(s.answers, setSize(s.set ?? undefined), '')).join('');
+    const l = tasks().map(t => { const own = sets.filter(s => idOf(s.set) === t.id); return [Math.max(0, ...own.map(s => s.answers)), setSize(t.from), title(t)] }), old = sets.filter(s => idOf(s.set) === 'old'), n = l.reduce((x, y) => x + y[0], 0), max = l.reduce((x, y) => x + y[1], 0);
+    return `<small>${n} of ${max} pairs in all, ${pct(n / max)}</small>` + l.map(x => line(...x)).join('') + (old.length ? `<small>and ${old.reduce((x, s) => x + s.answers, 0)} in earlier sets</small>` : '');
+  }
+
   // One listener: every answer in the order it was given, hidden checks and repeats included.
   function person() {
     const all = R.all, sets = R.people, what = a => a.type === 'check' ? `Hidden check, ${a.ok ? 'passed' : 'failed'}` : a.p === 0 ? 'No difference' : `${key.names[winner(a)]} ${Math.abs(a.p) === 2 ? 'much' : 'slightly'} better`;
@@ -172,15 +223,22 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
 
   function compute() {
     const only = r => (!S.voice || r.voice === S.voice) && (!S.cat || r.cat === S.cat);
-    chosen = docs.map(d => ({ ...d, sessions: Object.fromEntries(Object.entries(d.sessions || {}).filter(([, s]) => !out.has(whoIs(d, s)))) }));
+    if (S.task && S.task !== 'old' && !tasks().some(t => t.id === S.task)) S.task = '';
+    counted = docs.map(d => ({ ...d, sessions: Object.fromEntries(Object.entries(d.sessions || {}).filter(([, s]) => !out.has(whoIs(d, s)))) }));
     everybody = analyse(docs, key, { only, reps: 0 }); // for the list of listeners, unticked ones included
-    G = analyse(chosen, key, { only });
+    chosen = inTask(counted, S.task);
+    const tests = tasks().length;
+    G = analyse(chosen, key, { only, tests });
     // Until something counts, open on everything rather than on an empty page.
     if (S.use === null) S.use = !G.rows.length && G.all.length ? 'all' : '';
-    const everyone = analyse(chosen, key, { only, everything: true });
+    const everyone = analyse(chosen, key, { only, tests, everything: true });
     if (S.who && !everybody.people.some(p => p.who === S.who)) S.who = '';
-    R = S.who ? analyse(docs, key, { only, everything: true, who: S.who }) : S.use ? everyone : G;
+    R = S.who ? analyse(inTask(docs, S.task), key, { only, everything: true, who: S.who }) : S.use ? everyone : G;
     models = [...new Set([...Object.keys(key.names).filter(m => Object.values(key.current).some(c => c[m])), ...R.rows.flatMap(r => [r.a, r.b])])];
+  }
+  function computeTasks() {
+    const only = r => (!S.voice || r.voice === S.voice) && (!S.cat || r.cat === S.cat);
+    byTask = tasks().map(t => ({ t, r: analyse(inTask(counted, t.id), key, { only, tests: tasks().length, everything: !!S.use }) }));
   }
   function heading() {
     const r = R.ranking, p = R.people;
@@ -190,24 +248,27 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
       return $('basis').textContent = `${cap(s.level)}, ${s.gear || 'device not given'}. ${many(p.reduce((n, x) => n + x.answers, 0), 'answer')} in ${many(p.length, 'set')}. ${R.rows.length ? even ? 'No preference so far.' : `Prefers ${key.names[top]}, ${+t[top].w.toFixed(1)} of ${t[top].n}.` : 'No comparisons match these filters.'} In the group result: ${out.has(S.who) ? 'left out by you' : [...new Set(p.map(x => WHY[x.why]))].join(', ').toLowerCase()}.`;
     }
     const part = [S.voice && `${S.voice} voice`, S.cat && `${S.cat} sentences`].filter(Boolean).join(', ');
-    $('verdict').textContent = !r.length ? (everybody.people.length ? 'No answers to show' : 'No answers yet') : S.use ? (r[0].share > .505 ? `Early look: ${r[0].name} is ahead` : 'Early look: an even match') : !R.enough ? `${r[0].name} is ahead, but it is too early to say` : R.best ? `${r[0].name} sounds the most natural` : 'No single winner yet';
+    const won = byTask.filter(x => x.r.enough && x.r.best).length;
+    if (several() && !S.task && r.length) $('verdict').textContent = S.use ? `Early look at ${tasks().length} tasks` : `${won} of ${tasks().length} tasks have a clear winner`;
+    else $('verdict').textContent = !r.length ? (everybody.people.length ? 'No answers to show' : 'No answers yet') : S.use ? (r[0].share > .505 ? `Early look: ${r[0].name} is ahead` : 'Early look: an even match') : !R.enough ? `${r[0].name} is ahead, but it is too early to say` : R.best ? `${r[0].name} sounds the most natural` : 'No single winner yet';
     const off = gone();
-    $('basis').textContent = (off ? `${many(off, 'listener')} left out by you. ` : '') + (S.use && r.length ? 'Includes answers that have not passed the checks, so do not report this. ' : '') + (part ? `Showing ${part} only.` : r.length && !S.use && !R.enough ? `Intervals and a verdict appear at ${MIN_LISTENERS} listeners.` : '');
+    $('basis').textContent = (off ? `${many(off, 'listener')} left out by you. ` : '') + (S.use && r.length ? 'Includes answers that have not passed the checks, so do not report this. ' : '') + (S.task ? `Task: ${plain(S.task)}. ` : '') + (part ? `Showing ${part} only.` : r.length && !S.use && !R.enough ? `Intervals and a verdict appear at ${MIN_LISTENERS} listeners.` : '');
   }
   function draw() {
-    stop(); compute(); heading();
+    stop(); compute(); computeTasks(); heading();
     const opt = (id, list, v) => $(id).innerHTML = list.map(([a, b]) => `<option value="${esc(a)}" ${a === v ? 'selected' : ''}>${esc(b)}</option>`).join('');
+    opt('fTask', [['', 'All tasks'], ...tasks().map(t => [t.id, title(t)]), ...(docs.some(d => Object.values(d.sessions).some(s => idOf(s.set) === 'old')) ? [['old', 'Earlier sets']] : [])], S.task); $('fTask').hidden = $('fTask').options.length < 3;
     opt('fWho', [['', 'Everyone'], ...[...new Map(everybody.people.map(p => [p.who, (p.name || 'No name') + (out.has(p.who) ? ' (left out)' : '')]))]], S.who);
     opt('fUse', [['', 'Counted answers'], ['all', 'All answers']], S.who ? 'all' : S.use); $('fUse').disabled = !!S.who;
     opt('fVoice', [['', 'Both voices'], ['female', 'Female voice'], ['male', 'Male voice']], S.voice);
     opt('fKind', [['', 'All kinds'], ...[...new Set(Object.keys(key.current).map(i => key.cats[i]))].map(k => [k, cap(k)])], S.cat);
-    $('fClear').hidden = !(S.who || S.voice || S.cat); $('filters').hidden = S.view === 'about';
+    $('fClear').hidden = !(S.task || S.who || S.voice || S.cat); $('filters').hidden = S.view === 'about';
     $('tabs').innerHTML = Object.entries(VIEWS).map(([v, t]) => `<button role="tab" id="tab-${v}" aria-selected="${v === S.view}" tabindex="${v === S.view ? 0 : -1}" data-view="${v}">${t}</button>`).join('');
     $('view').setAttribute('aria-labelledby', 'tab-' + S.view); $('view').innerHTML = V[S.view]();
   }
   function mount() {
-    for (const [id, k] of [['fWho', 'who'], ['fUse', 'use'], ['fVoice', 'voice'], ['fKind', 'cat']]) $(id).onchange = e => { S[k] = e.target.value; if (k === 'who' && S.who && ['clarity', 'about'].includes(S.view)) S.view = 'listeners'; draw() };
-    $('fClear').onclick = () => { Object.assign(S, { who: '', use: null, voice: '', cat: '' }); draw() }; $('plStop').onclick = stop;
+    for (const [id, k] of [['fTask', 'task'], ['fWho', 'who'], ['fUse', 'use'], ['fVoice', 'voice'], ['fKind', 'cat']]) $(id).onchange = e => { S[k] = e.target.value; if (k === 'who' && S.who && ['clarity', 'about'].includes(S.view)) S.view = 'listeners'; draw() };
+    $('fClear').onclick = () => { Object.assign(S, { task: '', who: '', use: null, voice: '', cat: '' }); draw() }; $('plStop').onclick = stop;
     $('tabs').onclick = e => { const v = e.target.dataset.view; if (v) { S.view = v; draw(); $('tab-' + v).focus({ preventScroll: true }) } };
     $('tabs').onkeydown = e => { const l = Object.keys(VIEWS), d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { S.view = l[(l.indexOf(S.view) + d + l.length) % l.length]; draw(); $('tab-' + S.view).focus() } };
     $('view').addEventListener('click', e => {
@@ -224,11 +285,20 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
       [...$('view').querySelectorAll('[data-in]')].find(x => x.dataset.in === w)?.focus({ preventScroll: true });
     });
     $('view').addEventListener('click', e => { const a = e.target.dataset.all; if (a) { leaveOut(new Set(everybody.people.map(p => p.who)), a === 'out'); draw() } });
+    $('view').addEventListener('click', e => {
+      const d = e.target.dataset, id = e.target.id, same = (t, a, b) => { const m = modelsIn(t); return m.length === 2 && m.includes(a) && m.includes(b) }, add = (a, b) => S.plan.some(t => same(t, a, b)) ? false : !!S.plan.push({ models: [a, b] });
+      if (d.task) { S.task = d.task; S.view = 'overview'; draw(); $('open').scrollIntoView() }
+      else if (d.drop) { S.plan.splice(+d.drop, 1); S.note = ''; draw() }
+      else if (id === 'addTask') { const a = $('mA').value, b = $('mB').value; S.note = a === b ? 'Choose two different models.' : add(a, b) ? '' : 'That pair is a task already.'; draw(); $('mA').value = a; $('mB').value = b }
+      else if (id === 'addAll') { const l = [...$('mA').options].map(o => o.value); l.forEach((a, i) => l.slice(i + 1).forEach(b => add(a, b))); S.note = ''; draw() }
+      else if (id === 'undoPlan') { S.plan = null; S.note = ''; draw() }
+      else if (id === 'makeTasks') makeTasks();
+    });
     // One tooltip for every mark: pointer, keyboard focus and tap.
     const box = $('tip'), place = t => { const r = t.getBoundingClientRect(); box.textContent = t.dataset.tip; box.hidden = false; const w = box.offsetWidth, h = box.offsetHeight; box.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px'; box.style.top = (r.top > h + 14 ? r.top - h - 8 : r.bottom + 8) + 'px' };
     for (const ev of ['pointerover', 'focusin']) $('view').addEventListener(ev, e => { const t = e.target.closest?.('[data-tip]'); t ? place(t) : box.hidden = true });
     for (const ev of ['pointerleave', 'focusout']) $('view').addEventListener(ev, () => box.hidden = true); addEventListener('scroll', () => box.hidden = true, { passive: true });
     mounted = true;
   }
-  return { show(d, k, a) { docs = d; key = k; asr = a; if (!mounted) mount(); draw() }, rows: () => R.rows, clipTable, playing: nowPlaying };
+  return { show(d, k, a) { docs = d; key = k; asr = a; if (!mounted) mount(); draw() }, rows: () => R.rows.map(r => ({ ...r, task: plain(idOf(r.set)) })), clipTable, playing: nowPlaying };
 }

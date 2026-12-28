@@ -44,11 +44,16 @@ summary::-webkit-details-marker{display:none}
 #who{max-width:420px}#who label,#lock label{display:block;font-weight:500;margin-bottom:8px}
 #lock{max-width:420px;display:grid;gap:18px;margin:28px 0 20px}
 
+/* Tasks */
+.tasks{list-style:none;margin:16px 0 28px;padding:0;display:grid;gap:10px}.tasks li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px 20px;align-items:center;border:1px solid var(--line);border-radius:16px;padding:14px 18px}
+.tasks b{font-weight:500;font-size:18px}.tasks small{display:block;font-size:15px;color:var(--mut)}.tasks button{min-width:7.5em}.tasks .fin{color:var(--mut);min-width:7.5em;text-align:center}
+.pbar{height:6px;border-radius:3px;background:var(--line);overflow:hidden;margin-top:8px}.pbar i{display:block;height:100%;background:var(--ac)}.total{margin:20px 0 0}.total b{font-weight:500}
+
 /* One pair */
 main:has(#test:not([hidden])){padding-top:16px;padding-bottom:0}
 #top{display:flex;align-items:center;gap:20px;font-size:15px;color:var(--mut)}
 #saved{margin-left:auto}#top .text{color:var(--ink);flex:none}#pos{color:var(--ink);font-weight:500;overflow-wrap:anywhere}
-#bar{height:4px;border-radius:2px;background:var(--line);margin-top:4px;overflow:hidden}#bar i{display:block;height:100%;background:var(--ac);width:0;transition:width .3s}
+#bar{display:flex;gap:4px;margin-top:4px}#bar span{flex:1;height:4px;border-radius:2px;background:var(--line);overflow:hidden}#overall{margin:4px 0 0;text-align:right;max-width:none}#bar i{display:block;height:100%;background:var(--ac);width:0;transition:width .3s}
 #say{min-height:9.5em;display:flex;flex-direction:column;justify-content:center;margin:12px 0}
 #line{font:400 clamp(21px,3.4vw,27px)/1.6 "Noto Serif Ethiopic",serif;max-width:none;margin:0 0 8px}#en{margin:0;font-size:15px;color:var(--mut)}
 #two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}

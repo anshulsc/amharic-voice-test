@@ -15,11 +15,12 @@ Firebase, in Frankfurt. Only the person running the test can read them.
 | `js/app.js` | The listening test: playing, answering, saving |
 | `js/dash.js` | The dashboard, at `#admin` |
 | `js/stats.js` | Ranking and word error statistics |
+| `js/sets.js` | Makes the sets of a new task |
 | `js/cloud.js` | Firebase |
 | `audio/` | Every clip, as `<clip id>.mp3` |
 | `data/trials.json` | Sentences, translations and the sets of pairs |
 | `data/box.json` | The answer key and transcripts, encrypted |
-| `tools/build.py` | Adds models and makes new sets |
+| `tools/build.py` | Adds models and tasks |
 | `tools/audio.py` | Checks `audio/` |
 
 ## Add a model
@@ -32,14 +33,26 @@ You need [uv](https://docs.astral.sh/uv/), which fetches everything else.
        models/My new model/n1_female.wav
        models/My new model/n1_male.wav
 
-3. `uv run tools/build.py` levels the loudness, hides the names and makes 40 new sets that compare all models evenly.
-   Use `--compare "Model A,Model B"` to compare only some. The first time, it asks for the build key: open the dashboard,
-   go to **About** and choose **Copy build key**.
-4. `git add audio data && git commit -m "New sets" && git push`
+3. `uv run tools/build.py` levels the loudness and hides the names. The first time, it asks for the build key: open the
+   dashboard, go to **About** and choose **Copy build key**.
+4. `git add audio data && git commit -m "Add models" && git push`
+5. Choose the tasks, as below.
 
 Earlier answers are kept and still count. To test other sentences, add rows to `models/sentences.csv`. An improved version of a
 model needs its own folder name, such as `My model v2`. New models have no word error figures, because those come from
 transcripts made elsewhere. `models/` and `private/` are never committed.
+
+## Tasks: which models are compared
+
+A task compares two models. One person can do any number of tasks, and sees "Task 1", "Task 2" and so on with their
+progress in each and in all. Everyone gets the tasks in an order of their own.
+
+- **In the dashboard:** open **Tasks**, pick two models, choose **Add task**, then **Download the new test** and drop the file
+  into `data/` on GitHub.
+- **Or in a terminal:** `uv run tools/build.py --task "Model A,Model B" --task "Model C,Model D"`
+
+Each task needs its own 8 listeners for a verdict. Results are judged task by task, with intervals widened for the number of
+tasks. Models are ranked together only when the tasks link them all.
 
 ## Choose whose answers count
 

@@ -7,7 +7,7 @@ let D, db = null, uid = null, editor = false, me = { lid: crypto.randomUUID(), s
 try { me = { ...me, ...JSON.parse(localStorage.getItem(STORE) || '{}') } } catch {}
 let away = false; // another tab has taken over, so this one must not write
 const keep = () => { if (!away) try { localStorage.setItem(STORE, JSON.stringify(me)) } catch {} };
-const show = id => { stop(); $('map').close(); for (const s of ['intro', 'test', 'elsewhere', 'done', 'results']) $(s).hidden = s !== id; $('foot').hidden = id === 'test' || id === 'results'; scrollTo(0, 0) };
+const show = id => { stop(); $('map').close(); for (const s of ['intro', 'hub', 'test', 'elsewhere', 'done', 'results']) $(s).hidden = s !== id; $('foot').hidden = id === 'test' || id === 'results'; scrollTo(0, 0) };
 
 addEventListener('storage', e => { if (e.key !== STORE || away) return; away = true; if ($('results').hidden) show('elsewhere') });
 
@@ -48,6 +48,32 @@ player.onended = () => {
 // Paused from outside the page, for example when headphones are unplugged.
 player.onpause = () => { if (isSide(on) && !loading && player.paused && !player.ended) { status(on, 'Paused. Tap to go on'); ready() } };
 player.ontimeupdate = () => { if (player.duration) $('plBar').firstChild.style.width = 100 * player.currentTime / player.duration + '%' };
+
+/* Tasks */
+// A task is a range of sets in trials.json, for example one pair of models. Each person does one set of each task.
+// Which task an answer belongs to follows from its set number, so nothing extra is stored.
+const tasks = () => D.tasks?.length ? D.tasks : [{ id: 's' + (D.from || 0), from: D.from || 0, to: D.sets.length }];
+const taskOf = set => tasks().find(t => set >= t.from && set < t.to), several = () => tasks().length > 1;
+// This person's set in a task: a finished one if there is one, otherwise the one with the most answers.
+const mineIn = t => Object.entries({ ...stored, ...me.sessions, ...(me.cur ? { [me.cur.sid]: me.cur } : {}) }).map(([sid, s]) => ({ ...s, sid })).filter(s => Array.isArray(s.ans) && low(s.name) === low(me.name) && s.set >= t.from && s.set < t.to && valid(s)).sort((x, y) => !!y.done - !!x.done || y.ans.length - x.ans.length)[0];
+const mix = s => { let h = 7; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 0x5bd1e995); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return (h ^ h >>> 15) >>> 0 };
+// Everyone gets the tasks in an order of their own, so that tiredness does not fall on the same comparison each time.
+// Tasks already begun come first and keep their number.
+const myTasks = () => tasks().map(t => ({ t, s: mineIn(t), size: D.sets[t.from].length })).sort((x, y) => !!y.s - !!x.s || (x.s ? (x.s.started || '').localeCompare(y.s.started || '') : mix(low(me.name) + x.t.id) - mix(low(me.name) + y.t.id)));
+const totals = l => ({ done: l.reduce((n, x) => n + (x.s?.ans.length || 0), 0), all: l.reduce((n, x) => n + x.size, 0), finished: l.filter(x => x.s?.done).length });
+function drawTasks() {
+  const l = several() ? myTasks() : [], n = totals(l), next = l.find(x => x.s && !x.s.done) || l.find(x => !x.s);
+  const html = !l.length ? '' : `<p class="total"><b>${n.done} of ${n.all} pairs done</b> <span class="mut">${n.finished} of ${l.length} tasks finished</span></p><div class="pbar"><i style="width:${100 * n.done / n.all}%"></i></div><ol class="tasks">${l.map((x, i) => { const k = x.s?.ans.length || 0; return `<li><div><b>Task ${i + 1}</b><small>${k ? `${k} of ${x.size} pairs` : `${x.size} pairs, about 12 minutes`}</small><div class="pbar"><i style="width:${100 * k / x.size}%"></i></div></div>${x.s?.done ? '<span class="fin">✓ Done</span>' : `<button data-task="${esc(x.t.id)}" class="${x === next ? 'go' : ''}" aria-label="${x.s ? 'Continue' : 'Start'} task ${i + 1}">${x.s ? 'Continue' : 'Start'}</button>`}</li>` }).join('')}</ol>`;
+  document.querySelectorAll('.tasklist').forEach(e => e.innerHTML = html); $('hubTitle').textContent = `Your tasks, ${me.name.trim()}`;
+}
+function openTask(t) {
+  wake(); const s = mineIn(t); if (s?.done) return drawTasks();
+  if (me.cur && me.cur.sid !== s?.sid) { me.sessions[me.cur.sid] = me.cur; me.cur = null }
+  if (!s) return begin(t);
+  if (!me.cur) { me.cur = me.sessions[s.sid] || { ...s, at: D.sets[s.set].length - 1, drafts: {} }; if (!me.sessions[s.sid]) me.cur.at = nextOpen() ?? me.cur.at; delete me.sessions[s.sid] }
+  me.cur.level = me.level || me.cur.level; me.cur.gear = me.gear || me.cur.gear; keep(); show('test'); pair();
+}
+document.querySelectorAll('.tasklist').forEach(e => e.onclick = e => { const id = e.target.dataset.task; if (id) openTask(tasks().find(t => t.id === id)) });
 
 /* One pair at a time */
 // Answers are kept in the order they were given, and each is matched to its pair by its two clips.
@@ -92,7 +118,9 @@ function pair() {
   const n = me.cur.at, t = trial(), was = me.cur.ans[given()], done = me.cur.ans.length;
   draft = me.cur.drafts[n] ||= was ? { heard: [...was.plays], p: was.p, t: [[...was.ta], [...was.tb]], note: [was.na, was.nb], ms: was.ms } : { heard: [0, 0], p: null, t: [[], []], note: ['', ''], ms: 0 };
   draft.ms ||= 0; draft.from = Date.now();
-  $('pos').textContent = `Pair ${n + 1} of ${all}`; $('prev').hidden = !n; $('bar').firstChild.style.width = 100 * done / all + '%';
+  const mineAll = several() && taskOf(me.cur.set) ? myTasks() : [], spot = mineAll.findIndex(x => x.s?.sid === me.cur.sid), sum = totals(mineAll);
+  $('pos').textContent = spot < 0 ? `Pair ${n + 1} of ${all}` : `Task ${spot + 1}, pair ${n + 1} of ${all}`; $('overall').hidden = spot < 0; $('overall').textContent = `${sum.done} of ${sum.all} pairs done in all ${mineAll.length} tasks`;
+  $('prev').hidden = !n; $('bar').innerHTML = (spot < 0 ? [done / all] : mineAll.map(x => (x.s?.ans.length || 0) / x.size)).map(x => `<span><i style="width:${100 * x}%"></i></span>`).join('');
   $('mapSum').textContent = `${done} of ${all} pairs done`;
   $('cells').innerHTML = Array.from({ length: all }, (_, i) => { const ok = given(i) >= 0; return `<button data-n="${i}" class="${ok ? 'ok' : ''}" ${i === n ? 'aria-current="true"' : ''} aria-label="Pair ${i + 1}, ${ok ? 'done' : 'not done'}">${i + 1}</button>` }).join('');
   $('line').textContent = D.texts[t[0]]; $('en').textContent = D.en[t[0]];
@@ -147,36 +175,36 @@ const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += Str
 const encode = o => b64(new TextEncoder().encode(JSON.stringify(o))), decode = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0))));
 function finish(move = true) {
   const open = !!me.cur, s = me.cur || me.sessions[me.last], ok = open ? synced : me.saved === me.last, all = D.sets[s.set].length;
-  $('thanks').textContent = open ? `Saved, ${s.name}` : `Thank you, ${s.name}`; $('resume').hidden = !open; $('see').hidden = !editor;
-  $('doneMsg').textContent = D.rehearsal ? 'This was a rehearsal, so nothing was sent.' : open && ok ? `${s.ans.length} of ${all} pairs answered. Carry on now, or come back on this device and type the same name.` : open ? `${s.ans.length} of ${all} pairs answered, kept on this device. To hand in what you have so far, copy the code below and send it to the person who invited you.` : ok ? 'Your set is finished and saved. Another set uses different pairs, and every extra set makes the result firmer.' : 'Your answers are on this device only. Copy the code below and send it to the person who invited you.';
+  $('thanks').textContent = open ? `Saved, ${s.name}` : `Thank you, ${s.name}`; $('resume').hidden = !open || (several() && !!taskOf(s.set)); drawTasks(); $('see').hidden = !editor;
+  $('doneMsg').textContent = D.rehearsal ? 'This was a rehearsal, so nothing was sent.' : open && ok ? `${s.ans.length} of ${all} pairs answered. Carry on now, or come back on this device and type the same name.` : open ? `${s.ans.length} of ${all} pairs answered, kept on this device. To hand in what you have so far, copy the code below and send it to the person who invited you.` : ok && several() ? (totals(myTasks()).finished === tasks().length ? 'All your tasks are finished and saved. That was a great help.' : 'That task is finished and saved. The next one is ready below, now or another day.') : ok ? 'Your set is finished and saved. Another set uses different pairs, and every extra set makes the result firmer.' : 'Your answers are on this device only. Copy the code below and send it to the person who invited you.';
   $('codeBox').hidden = ok || D.rehearsal || !s.ans.length; $('code').value = encode({ lid: me.lid, sid: s.sid, s: bare(s) });
-  $('more').hidden = open || !freeSets().length; if (move) show('done');
+  $('more').hidden = open || several() || !freeSets().length; if (move) show('done');
 }
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('code').value); $('copy').textContent = 'Copied' } catch { $('code').select() } };
 
 /* Start */
 // Sets this person has not had, and if possible ones nobody on this device has had.
-const freeSets = () => {
+const freeSets = (t = tasks()[0]) => {
   const past = [...Object.values(me.sessions), ...Object.values(stored)], used = l => new Set(l.map(s => s.set)), mine = used(past.filter(s => low(s.name) === low(me.name))), any = used(past);
-  // D.from is the first set of the latest build. Older sets are only there for people who have begun them.
-  const left = D.sets.map((_, i) => i).filter(i => i >= (D.from || 0) && !mine.has(i)), fresh = left.filter(i => !any.has(i)); return fresh.length ? fresh : left;
+    const left = D.sets.map((_, i) => i).filter(i => i >= t.from && i < t.to && !mine.has(i)), fresh = left.filter(i => !any.has(i)); return fresh.length ? fresh : left;
 };
 const picked = n => document.querySelector(`input[name=${n}]:checked`)?.value;
 const low = s => (s || '').trim().toLowerCase();
-function begin() { const free = freeSets(); me.cur = { sid: crypto.randomUUID().slice(0, 8), name: me.name.trim(), set: free[Math.floor(Math.random() * free.length)], level: me.level, gear: me.gear, started: new Date().toISOString(), after: me.revealed.includes(low(me.name)), ans: [], at: 0, drafts: {} }; keep(); show('test'); pair() }
+function begin(t = tasks()[0]) { const free = freeSets(t); me.cur = { sid: crypto.randomUUID().slice(0, 8), name: me.name.trim(), set: free[Math.floor(Math.random() * free.length)], level: me.level, gear: me.gear, started: new Date().toISOString(), after: me.revealed.includes(low(me.name)), ans: [], at: 0, drafts: {} }; keep(); show('test'); pair() }
 const parked = () => [me.cur, ...Object.values(me.sessions)].find(s => s && !s.done && valid(s) && low(s.name) === low(me.name));
-const canStart = () => { me.name = $('name').value; me.level = picked('level'); me.gear = picked('gear'); const ok = D && low(me.name) && me.level && me.gear; $('start').disabled = !ok; $('need').hidden = !!ok; $('start').textContent = D && low(me.name) && parked() ? 'Continue' : 'Start' };
+const canStart = () => { me.name = $('name').value; me.level = picked('level'); me.gear = picked('gear'); const ok = D && low(me.name) && me.level && me.gear; $('start').disabled = !ok; $('need').hidden = !!ok; $('start').textContent = D && low(me.name) && (several() ? tasks().some(mineIn) : parked()) ? 'Continue' : 'Start' };
 $('intro').addEventListener('input', () => { canStart(); keep() });
 const wake = () => { player.src = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA=='; player.play().catch(() => {}) };
 $('start').onclick = () => {
   wake();
+  if (several()) { keep(); drawTasks(); return show('hub') }
   const mine = parked();
   if (me.cur && me.cur !== mine) me.sessions[me.cur.sid] = me.cur; // someone else's unfinished set waits for them
   if (!mine) return begin();
   delete me.sessions[mine.sid]; me.cur = mine; me.cur.level = me.level; me.cur.gear = me.gear; keep(); show('test'); pair();
 };
 $('other').onclick = () => { me.name = ''; me.level = me.gear = null; keep(); $('name').value = ''; document.querySelectorAll('#intro input[type=radio]').forEach(x => x.checked = false); show('intro'); canStart(); $('name').focus() };
-$('more').onclick = begin;
+$('more').onclick = () => begin(); $('hubOther').onclick = () => $('other').click();
 $('quit').onclick = () => { leave(); finish(); save() };
 $('openMap').onclick = () => { if (isSide(on) && !player.paused) hear(on); $('map').showModal(); $('cells').querySelector('[aria-current]').focus() };
 $('closeMap').onclick = () => $('map').close();
@@ -184,7 +212,7 @@ $('map').onclick = e => { if (e.target === $('map')) $('map').close() };
 $('cells').onclick = e => { const n = e.target.dataset.n; if (n === undefined) return; $('map').close(); if (+n !== me.cur.at) go(+n) };
 $('resume').onclick = () => { wake(); show('test'); pair() };
 $('see').onclick = () => $('toResults').click();
-$('vol').onclick = () => { if (D) play('volume', D.sets[D.from || 0][0][1]) };
+$('vol').onclick = () => { if (D) play('volume', D.sets[tasks()[0].from][0][1]) };
 
 /* Results, for editors: the answer key sits behind a read rule, so nobody else can load it */
 let docs, key, asr, buildKey, login, vault; // login: only outside claude.ai, where the admin signs in by username. vault: the database as the admin sees it
@@ -248,7 +276,7 @@ function tidy(sessions) {
       if (typeof t?.a !== 'string' || typeof t.b !== 'string' || ![-2, -1, 0, 1, 2].includes(t.p) || seen.has(t.a + t.b)) return false;
       seen.add(t.a + t.b); const A = key.clips[t.a], B = key.clips[t.b]; return !A || !B || A[1] === B[1];
     }).slice(0, Math.max(...D.sets.map(l => l.length))).map(t => ({ a: t.a, b: t.b, p: t.p, ta: faults(t.ta), tb: faults(t.tb), na: text(t.na, 600), nb: text(t.nb, 600), ms: t.ms > 0 && t.ms < 1e9 ? t.ms : null }));
-    out[sid] = { name: text(s.name, 60), level: of(s.level, ['native', 'fluent', 'some']), gear: of(s.gear, ['headphones', 'speakers', 'phone']), started: text(s.started, 40), done: s.done ? 'yes' : null, after: !!s.after, blind: Number.isInteger(s.blind) ? s.blind : null, ans };
+    out[sid] = { set: Number.isInteger(s.set) ? s.set : null, name: text(s.name, 60), level: of(s.level, ['native', 'fluent', 'some']), gear: of(s.gear, ['headphones', 'speakers', 'phone']), started: text(s.started, 40), done: s.done ? 'yes' : null, after: !!s.after, blind: Number.isInteger(s.blind) ? s.blind : null, ans };
   }
   return out;
 }
@@ -262,7 +290,7 @@ async function results() {
   } catch { $('verdict').textContent = 'The answers could not be read. Reload to try again.'; return }
   dash.show(docs, key, asr);
 }
-const dash = makeDashboard({ $, esc, FAULTS, stop, D: () => D, playing: () => on, play: id => play(id, id) });
+const dash = makeDashboard({ $, esc, FAULTS, tasks, taskOf, stop, D: () => D, playing: () => on, play: id => play(id, id) });
 $('view').addEventListener('click', async e => {
   if (e.target.id !== 'add') return;
   let ok = 0, bad = 0;
@@ -285,7 +313,7 @@ $('view').addEventListener('click', async e => {
   if (!text) return;
   try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied' } catch { e.target.textContent = 'Copying was blocked' }
 });
-$('csv').onclick = () => { const f = ['name', 'session', 'sentence', 'voice', 'cat', 'a', 'b', 'p', 'ms', 'ta', 'tb', 'na', 'nb']; hand($('csv'), 'answers.csv', f, dash.rows().map(x => f.map(k => x[k]))) };
+$('csv').onclick = () => { const f = ['name', 'session', 'sentence', 'voice', 'cat', 'a', 'b', 'p', 'ms', 'ta', 'tb', 'na', 'nb', 'task']; hand($('csv'), 'answers.csv', f, dash.rows().map(x => f.map(k => x[k]))) };
 $('clipCsv').onclick = () => hand($('clipCsv'), 'audio-list.csv', ...dash.clipTable());
 
 /* Boot */
@@ -293,7 +321,7 @@ const valid = s => !!D.sets[s.set] && s.ans.every(x => D.sets[s.set].some(t => x
 $('name').value = me.name;
 for (const n of ['level', 'gear']) { const x = document.querySelector(`input[name=${n}][value="${me[n]}"]`); if (x) x.checked = true }
 const booted = fetch('data/trials.json').then(r => r.json()).then(d => {
-  D = d; $('size').textContent = `${D.sets[D.from || 0].length} pairs`;
+  D = d; const first = D.sets[tasks()[0].from]; $('size').textContent = several() ? `${tasks().length} tasks of ${first.length} pairs, about 12 minutes each` : `${first.length} pairs, about 12 minutes`;
   if (me.cur && !valid(me.cur)) { me.cur = null; keep() }
   if (D.rehearsal) { $('banner').hidden = false; $('banner').textContent = 'Rehearsal: these clips are stand-in voices, not the models. Nothing is saved.'; $('privacy').hidden = true }
   canStart();
@@ -303,7 +331,7 @@ const booted = fetch('data/trials.json').then(r => r.json()).then(d => {
   if (!d || !user) { $('privacy').textContent = 'Your answers stay on this device until you send them.'; return }
   await booted; if (!D) return;
   uid = await user.id(); editor = (await user.canEdit()) ?? false; $('toResults').hidden = !editor;
-  if (uid) try { const s = await d.doc('votes/' + uid).get(); if (s.exists) stored = s.data().sessions || {}; db = d; if (me.cur?.ans.length || (me.last && me.saved !== me.last)) save() } catch {}
+  if (uid) try { const s = await d.doc('votes/' + uid).get(); if (s.exists) stored = s.data().sessions || {}; db = d; canStart(); if (!$('hub').hidden) drawTasks(); if (me.cur?.ans.length || (me.last && me.saved !== me.last)) save() } catch {}
   if (editor) db = d;
   if (location.hash === '#admin' && editor) $('toResults').click();
 })().catch(() => {});

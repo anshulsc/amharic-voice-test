@@ -1,7 +1,7 @@
 // Turns stored answers and the answer key into a ranking. Pure: no page, no database.
 // docs: [{id, sessions: {sid: {name, level, gear, done, after, blind, ans: [{a, b, p, ta, tb}]}}}]
 //   blind, if set, is how many answers came before that listener saw the models. Options: everything skips the counting rules,
-//   only(row) narrows the comparisons, who keeps one listener.
+//   only(row) narrows the comparisons, who keeps one listener, tests is how many analyses like this one are read together.
 //   p runs from -2 (A much better) to 2 (B much better); ta and tb are the faults ticked for A and B, na and nb the written feedback.
 // key: {clips: {clipId: [system, sentence]}, names: {system: label}, cats: {sentence: category},
 //   voices: {sentence: female or male}}, where a sentence id also names its voice
@@ -16,7 +16,7 @@ function tQuantile(p, df) {
   return lo;
 }
 
-function analyse(docs, key, { everything = false, only = () => true, who: just = null, reps = 1000, rand = Math.random } = {}) {
+function analyse(docs, key, { everything = false, only = () => true, who: just = null, reps = 1000, rand = Math.random, tests = 1 } = {}) {
   const used = { open: 0, finished: 0, failed: 0, notFluent: 0, after: 0, kept: 0, repeatSame: 0, repeats: 0 };
   const rows = [], listeners = new Map(), unknown = new Set(), people = [], all = [];
   for (const doc of docs) for (const [sid, s] of Object.entries(doc.sessions || {})) {
@@ -30,7 +30,7 @@ function analyse(docs, key, { everything = false, only = () => true, who: just =
     for (let i = 0; i < answers.length; i++) {
       const t = answers[i], A = sys(t.a), B = sys(t.b);
       if (!A || !B) continue;
-      const row = { listener: who, name: s.name || '', session: sid, at: i, type: 'pair', sentence: A[1], cat: key.cats[A[1]], voice: key.voices[A[1]], a: A[0], b: B[0], ca: t.a, cb: t.b, p: t.p, ms: t.ms, ta: t.ta || [], tb: t.tb || [], na: t.na || '', nb: t.nb || '' };
+      const row = { listener: who, name: s.name || '', session: sid, set: s.set, at: i, type: 'pair', sentence: A[1], cat: key.cats[A[1]], voice: key.voices[A[1]], a: A[0], b: B[0], ca: t.a, cb: t.b, p: t.p, ms: t.ms, ta: t.ta || [], tb: t.tb || [], na: t.na || '', nb: t.nb || '' };
       all.push(row);
       if (A[0] === '!' || B[0] === '!') { checks++; row.type = 'check'; row.ok = A[0] === '!' ? t.p > 0 : t.p < 0; if (!row.ok) passed = false; continue; }
       const id = [t.a, t.b].sort().join();
@@ -39,7 +39,7 @@ function analyse(docs, key, { everything = false, only = () => true, who: just =
       if (only(row)) mine.push(row);
     }
     const why = s.after ? 'after' : !passed ? 'failed' : !['native', 'fluent'].includes(s.level) ? 'notFluent' : !checks ? 'open' : 'kept';
-    people.push({ who, session: sid, name: s.name || '', level: s.level, gear: s.gear, started: s.started, done: !!s.done, answers: s.ans.length, passed, checks, again, same, why });
+    people.push({ who, session: sid, set: s.set, name: s.name || '', level: s.level, gear: s.gear, started: s.started, done: !!s.done, answers: s.ans.length, passed, checks, again, same, why });
     if (s.done) used.finished++;
     used.repeats += again; used.repeatSame += same;
     used[why]++;
@@ -106,7 +106,7 @@ function analyse(docs, key, { everything = false, only = () => true, who: just =
   ranking.forEach((x, k) => ranking.slice(k + 1).forEach(y => {
     const i = at[x.id], j = at[y.id];
     const both = rows.filter(r => (r.a === x.id && r.b === y.id) || (r.a === y.id && r.b === x.id));
-    const ci = range(b => beat(b, i, j), .05 / count);
+    const ci = range(b => beat(b, i, j), .05 / count / tests);
     pairs.push({ a: x.id, b: y.id, x: x.name, y: y.name, n: both.length, p: beat(base, i, j), much: both.filter(r => Math.abs(r.p) === 2).length, ci, clear: !!ci && ci[0] > .5 });
   }));
   const best = ranking.length > 1 && pairs.filter(p => p.x === ranking[0].name).every(p => p.clear);

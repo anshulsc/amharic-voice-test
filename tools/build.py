@@ -3,14 +3,15 @@
 # requires-python = ">=3.9"
 # dependencies = ["cryptography", "imageio-ffmpeg"]
 # ///
-"""Add models to the blind test. One folder per model, one command.
+"""Add models to the blind test, and choose which are compared.
 
     uv run tools/build.py --list      write models/sentences.csv: what to synthesise and how to name the files
-    uv run tools/build.py             read models/<Model name>/*.wav and build the test
-    uv run tools/build.py --compare "Model A,Model B"      new sets use only these models
+    uv run tools/build.py             load models/<Model name>/*.wav. Then choose the tasks in the dashboard, or here:
+    uv run tools/build.py --task "Model A,Model B" --task "Model C,Model D"      add two tasks
+    uv run tools/build.py --replace --task "Model A,Model B"                     make this the only task
 
-It levels every clip to the same loudness and format, gives it a meaningless name, makes new balanced sets and locks
-the answer key again. Earlier sets, clips and answers are kept. Nothing is written unless every step works.
+It levels every clip to the same loudness and format, gives it a meaningless name and locks the answer key again.
+Earlier sets, clips and answers are kept. Nothing is written unless every step works.
 
 models/ and private/ stay on your computer (.gitignore): their names give the answer away.
 """
@@ -158,8 +159,9 @@ def make_sets(models, clips, broken, count, rng):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument('--list', action='store_true', help='write models/sentences.csv and stop')
-    ap.add_argument('--compare', metavar='NAMES', help='models for the new sets, separated by commas (default: all)')
-    ap.add_argument('--sets', type=int, default=40, help='how many new sets to make (default 40)')
+    ap.add_argument('--task', action='append', default=[], metavar='NAMES', help='add a task that compares these models, separated by commas. Can be repeated')
+    ap.add_argument('--replace', action='store_true', help='hide the current tasks from listeners. Their answers are kept')
+    ap.add_argument('--sets', type=int, default=40, help='how many different sets to make for each task (default 40)')
     args = ap.parse_args()
     trials = json.loads(TRIALS.read_text())
     if args.list: return write_sheet(trials)
@@ -169,7 +171,8 @@ def main():
     read_sheet(trials, key)
     files = {short(i): i for i in trials['texts']} | {i: i for i in trials['texts']}
     folders = sorted(d for d in MODELS.iterdir() if d.is_dir() and not d.name.startswith('.')) if MODELS.exists() else []
-    if not folders and not args.compare: sys.exit('Nothing to add. Put clips in models/<Model name>/, named as in models/sentences.csv (made by --list).')
+    if args.replace and not args.task: sys.exit('--replace needs at least one --task.')
+    if not folders and not args.task: sys.exit('Nothing to add. Put clips in models/<Model name>/, named as in models/sentences.csv (made by --list).')
 
     # Match files to sentences
     by_name, jobs, problems = {v: k for k, v in key['names'].items()}, [], []
@@ -214,22 +217,28 @@ def main():
         key['clips'][clip] = [sid, item]
         if sid != '!': key['current'].setdefault(item, {})[sid] = clip
 
-    names = [n.strip() for n in args.compare.split(',')] if args.compare else [n for n, s in by_name.items() if any(s in c for c in key['current'].values())]
-    unknown = [n for n in names if n not in by_name]
-    if unknown or len(set(names)) < 2: sys.exit(f'Nothing was changed. --compare needs two or more of: {", ".join(by_name)}' if args.compare else 'Nothing was changed. Two models are needed.')
+    ready = [n for n, sid in by_name.items() if any(sid in c for c in key['current'].values())]
     pool = {i: c for i, c in key['current'].items() if i in broken and i in trials['texts']}
-    sets, n_pair = make_sets([by_name[n] for n in names], pool, broken, args.sets, random.SystemRandom())
+    start = trials.pop('from', 0)
+    tasks = [] if args.replace else trials.get('tasks') or [{'id': f's{start}', 'from': start, 'to': len(trials['sets'])}]
+    for wanted in args.task:
+        names = [n.strip() for n in wanted.split(',') if n.strip()]
+        if len(set(names)) < 2 or len(set(names)) < len(names) or set(names) - set(ready):
+            sys.exit(f'Nothing was changed. --task "{wanted}" needs two or more different names from: {", ".join(ready)}')
+        sets, n_pair = make_sets([by_name[n] for n in names], pool, broken, args.sets, random.SystemRandom())
+        tasks.append({'id': f's{len(trials["sets"])}', 'from': len(trials['sets']), 'to': len(trials['sets']) + len(sets)})
+        trials['sets'] += sets
+        print(f'New task: {" against ".join(names)}, {len(sets)} sets of {len(sets[0])} pairs')
+    trials['tasks'] = tasks
 
-    # Earlier sets keep their numbers, so people halfway through one can finish it. New listeners get the new sets.
-    trials.pop('pack', None)
-    trials['from'] = len(trials['sets']); trials['sets'] += sets
+    trials.pop('pack', None)  # sets are only ever added, so that every answer still finds its own
     for (_, _, clip, _, _), sound in zip(jobs, sounds): (AUDIO / f'{clip}.mp3').write_bytes(sound)
     for path, content in ((BOX, lock(secret, opened)), (TRIALS, trials)):
         tmp = path.with_suffix('.tmp'); tmp.write_text(json.dumps(content, ensure_ascii=False)); tmp.replace(path)
     subprocess.run([sys.executable, ROOT / 'tools/audio.py'], check=True)
-    print(f'\n{len(sets)} new sets of {len(sets[0])} pairs.')
-    for (x, y), n in n_pair.items(): print(f'  {key["names"][x]} against {key["names"][y]}: {n} pairs')
-    print('\nTry it with "python3 -m http.server", then put it online:\n  git add audio data && git commit -m "New sets" && git push')
+    print(f'\nModels ready: {", ".join(ready)}\nTasks: {len(tasks)}')
+    print('\nPut it online:\n  git add audio data && git commit -m "Update the test" && git push')
+    if not args.task: print('Then open the dashboard and go to Tasks, to choose which models are compared.')
 
 
 main()
