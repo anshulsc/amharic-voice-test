@@ -1,1 +1,5 @@
 .DS_Store
+__pycache__/
+# These give away which model made which clip
+/models/
+/private/

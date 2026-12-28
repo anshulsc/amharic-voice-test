@@ -1,0 +1,84 @@
+/* Shared basics and the listening test. The dashboard adds css/dashboard.css. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#131014);--ink:light-dark(#1b161c,#f1ecf1);--mut:light-dark(#6d646e,#a79da8);--line:light-dark(#dfd9df,#3a333b);--ac:light-dark(#7a1f57,#eba3cb);--on:light-dark(#fff,#24101c);--tint:color-mix(in oklab,var(--ac) 12%,var(--bg))}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.5 "Hanken Grotesk","Noto Serif Ethiopic",system-ui,sans-serif;overflow-x:clip}
+main{max-width:760px;margin:0 auto;padding:clamp(20px,4vw,48px) 20px 64px}
+[hidden]{display:none!important}
+h1{font-weight:400;font-size:clamp(30px,5.4vw,44px);line-height:1.1;letter-spacing:-.02em;margin:0 0 20px;text-wrap:balance}
+h2{font-weight:500;font-size:20px;line-height:1.25;margin:0}
+p{margin:0 0 14px;max-width:62ch}.big-p{font-size:19px}.mut{color:var(--mut)}.small{font-size:15px}
+.row{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
+footer{margin-top:48px;padding-top:16px;border-top:1px solid var(--line)}
+#banner{border-bottom:1px solid var(--line);padding:10px 20px;text-align:center;font-size:15px;color:var(--ac)}
+
+/* Controls */
+button,select,textarea{font:inherit;color:inherit}
+button,label,summary,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button{min-height:44px;border:1px solid var(--line);border-radius:12px;background:none;padding:0 20px;cursor:pointer}
+button:hover:not(:disabled){border-color:var(--ink)}
+button:disabled{color:var(--mut);cursor:default}
+.go{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:500;padding:0 30px;min-height:52px}
+.go:hover:not(:disabled){border-color:var(--ac);opacity:.9}
+.go:disabled,.go[aria-disabled=true]{background:none;border-color:var(--line);color:var(--mut);opacity:1}
+.text{background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line)}
+:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
+fieldset{border:0;margin:0;padding:0}legend{padding:0;font-weight:500;margin-bottom:8px}legend .mut{font-weight:400;font-size:15px}
+input[type=text],input[type=password]{width:100%;min-height:50px;padding:0 14px;border:1px solid var(--line);border-radius:12px;background:none;color:inherit;font:inherit}
+input[type=text]:hover,input[type=password]:hover{border-color:var(--mut)}
+textarea{width:100%;min-height:72px;padding:12px;border:1px solid var(--line);border-radius:12px;background:none;font-size:16px}
+summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;font-size:15px;color:var(--mut);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line);list-style:none}
+summary::-webkit-details-marker{display:none}
+
+/* A choice is a button-sized label. The radio or checkbox inside keeps it usable by keyboard and screen reader. */
+.pills{display:flex;flex-wrap:wrap;gap:8px}
+.pills label,#opts label{position:relative;display:flex;align-items:center;justify-content:center;text-align:center;min-height:48px;padding:6px 16px;border:1px solid var(--line);border-radius:12px;line-height:1.25;cursor:pointer}
+.pills input,#opts input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:inherit}
+.pills label:hover,#scale:enabled #opts label:hover{border-color:var(--ink)}
+.pills label:has(:checked),#opts label:has(:checked){border-color:var(--ac);background:var(--tint);box-shadow:inset 0 0 0 1px var(--ac);font-weight:500}
+.pills label:has(:focus-visible),#opts label:has(:focus-visible){outline:2px solid var(--ac);outline-offset:3px}
+
+/* Start page */
+.ask{display:grid;gap:24px;margin:28px 0 32px}
+#who{max-width:420px}#who label,#lock label{display:block;font-weight:500;margin-bottom:8px}
+#lock{max-width:420px;display:grid;gap:18px;margin:28px 0 20px}
+
+/* One pair */
+main:has(#test:not([hidden])){padding-top:16px;padding-bottom:0}
+#top{display:flex;align-items:center;gap:20px;font-size:15px;color:var(--mut)}
+#saved{margin-left:auto}#top .text{color:var(--ink);flex:none}#pos{color:var(--ink);font-weight:500;overflow-wrap:anywhere}
+#bar{height:4px;border-radius:2px;background:var(--line);margin-top:4px;overflow:hidden}#bar i{display:block;height:100%;background:var(--ac);width:0;transition:width .3s}
+#say{min-height:9.5em;display:flex;flex-direction:column;justify-content:center;margin:12px 0}
+#line{font:400 clamp(21px,3.4vw,27px)/1.6 "Noto Serif Ethiopic",serif;max-width:none;margin:0 0 8px}#en{margin:0;font-size:15px;color:var(--mut)}
+#two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.play{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 16px;align-items:center;text-align:left;width:100%;min-height:92px;padding:12px 18px;border-radius:16px}
+.play .dial{position:relative;width:60px;height:60px;display:grid;place-items:center;font-size:26px;font-weight:500}
+.play svg{position:absolute;inset:0;width:100%;height:100%;rotate:-90deg}.play circle{fill:none;stroke:var(--line);stroke-width:2}
+.play .p{stroke:var(--ac);stroke-width:2.5;stroke-dasharray:100 200;stroke-dashoffset:101}
+.play.on{border-color:var(--ac);background:var(--tint)}.st{font-size:15px;line-height:1.3;color:var(--mut)}.play.on .st{color:var(--ink)}
+#scale{margin:24px 0 0}#scale legend{width:100%;text-align:center;font-size:19px;margin-bottom:12px}
+#opts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}#opts label{min-height:64px;padding:6px;font-size:16px}
+#scale:disabled{color:var(--mut)}#scale:disabled label{cursor:default;border-style:dashed}
+#fb{margin:10px 0 0}#notes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px;padding:4px 0 12px}
+#notes .pills{gap:6px;margin-bottom:8px}#notes .pills label{min-height:40px;padding:4px 12px;font-size:15px}
+.foot{display:flex;align-items:center;gap:12px 20px;position:sticky;bottom:0;z-index:2;background:var(--bg);border-top:1px solid var(--line);padding:12px 0 calc(12px + env(safe-area-inset-bottom,0px));margin-top:16px}
+#hint{margin:0 0 0 auto;color:var(--mut);font-size:15px;text-align:right}#hint.warn{color:var(--ac);font-weight:500}#hint.good{color:var(--ink);font-weight:500}#next{min-width:11em}
+
+/* All pairs */
+dialog{border:1px solid var(--line);border-radius:16px;background:var(--bg);color:var(--ink);padding:20px;width:min(560px,calc(100vw - 24px));max-height:calc(100dvh - 24px)}
+dialog::backdrop{background:rgb(0 0 0/.4)}.maphead{display:flex;justify-content:space-between;align-items:center;gap:16px;margin-bottom:8px}
+#cells{display:grid;grid-template-columns:repeat(auto-fill,minmax(46px,1fr));gap:8px}
+#cells button{padding:0;font-size:15px;font-variant-numeric:tabular-nums;color:var(--mut)}
+#cells .ok{background:color-mix(in oklab,var(--ac) 18%,var(--bg));border-color:transparent;color:var(--ink)}#cells [aria-current]{box-shadow:0 0 0 2px var(--ac);color:var(--ink)}
+
+@media(max-width:600px){
+  body{font-size:16px}h1{margin-bottom:14px}.big-p{font-size:17px}.ask{gap:20px;margin:20px 0 24px}
+  #intro .row button{flex:1 1 100%}main:has(#test:not([hidden])){padding-top:8px}
+  #top{gap:14px}#say{min-height:0;margin:14px 0}#line{font-size:20px;line-height:1.5}#en{font-size:14px;line-height:1.4}
+  #two{gap:8px}.play{min-height:76px;padding:10px;gap:0 10px}.play .dial{width:48px;height:48px;font-size:21px}.st{font-size:14px}
+  /* Stacked, every answer is a full-width target and its words stay on one line. */
+  #scale{margin-top:16px}#scale legend{font-size:17px;margin-bottom:8px}#opts{grid-template-columns:minmax(0,1fr);gap:6px}#opts label{min-height:44px}
+  #notes{grid-template-columns:minmax(0,1fr)}
+  .foot{margin:10px -20px 0;padding:8px 20px calc(10px + env(safe-area-inset-bottom,0px));flex-wrap:wrap}#hint{flex:1 1 100%;order:-1;margin:0;text-align:center}#hint:empty{display:none}#next{flex:1}#prev{min-width:4em}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}

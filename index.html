@@ -1,158 +1,58 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Amharic voice blind test</title>
-<meta name="claude:search" content="A blind A/B listening test for Amharic text-to-speech. A listener hears two unlabelled voices read the same sentence, says which sounds more natural and can leave feedback on each. English translations sit under the sentences. A set is 34 pairs. A name field lets several people share a device. Editors get a password-locked dashboard with charts for the whole group or one listener, word errors, transcripts, playable clips and feedback. Quiet white page, large Ethiopic type, fine lines, one plum accent.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="claude:search" content="A blind A/B listening test for Amharic text-to-speech. A listener hears two unlabelled voices read the same sentence, says which sounds more natural and can leave feedback on each. English translations sit under the sentences. A set is 34 pairs. A name field lets several people share a device. Editors get a password-locked dashboard with charts for the whole group or one listener, a playable audio library, word errors, transcripts and feedback.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&family=Noto+Serif+Ethiopic:wght@400;500&display=swap">
-<style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#131014);--ink:light-dark(#1b161c,#f1ecf1);--mut:light-dark(#6d646e,#a79da8);--line:light-dark(#dfd9df,#3a333b);--ac:light-dark(#7a1f57,#eba3cb);--on:light-dark(#fff,#24101c)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
-*{box-sizing:border-box;min-width:0}
-html,body{min-height:100%}
-body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.55 "Hanken Grotesk","Noto Serif Ethiopic",system-ui,sans-serif;overflow-x:clip}
-main{max-width:920px;margin:0 auto;padding:clamp(20px,4vw,48px) max(20px,4vw) 72px}
-[hidden]{display:none!important}
-h1{font-weight:300;font-size:clamp(34px,6.4vw,52px);line-height:1.06;letter-spacing:-.02em;margin:0;text-wrap:balance}
-h2{font-weight:500;font-size:22px;line-height:1.25;margin:56px 0 12px}
-p{margin:0 0 14px;max-width:62ch}.mut{color:var(--mut)}.small{font-size:15px}
-button,select,textarea{font:inherit;color:inherit}
-button,label,summary,a{touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-button{min-height:44px;border:1px solid var(--line);border-radius:99px;background:none;padding:0 20px;cursor:pointer}
-button:hover:not(:disabled){border-color:var(--ink)}
-button:disabled{color:var(--mut);cursor:default}
-.go{background:var(--ac);color:var(--on);border-color:var(--ac);font-weight:500;padding:0 30px;min-height:52px}
-.go:hover:not(:disabled){border-color:var(--ac);opacity:.9}.go:disabled{background:none;border-color:var(--line);color:var(--mut)}
-.text{background:none;border:0;padding:0;text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line)}
-:focus-visible{outline:2px solid var(--ac);outline-offset:3px}
-#banner{border-bottom:1px solid var(--line);padding:10px 20px;text-align:center;font-size:15px;color:var(--ac)}
-#wave{display:block;width:100%;height:clamp(150px,26vw,230px);margin:clamp(20px,4vw,40px) 0;overflow:visible}
-#wave line{stroke:var(--ink);stroke-width:1.5;stroke-linecap:round}#wave .b{stroke:var(--ac)}
-#wave text{fill:var(--mut);font-size:15px}
-.ask{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:28px;margin:32px 0;border-top:1px solid var(--line);padding-top:24px}
-fieldset{border:0;margin:0;padding:0}legend{padding:0;font-weight:500;margin-bottom:6px}
-.ask fieldset label{display:flex;align-items:center;gap:10px;min-height:44px;cursor:pointer}
-input[type=radio],input[type=checkbox]{accent-color:var(--ac);width:18px;height:18px;margin:0;flex:none}
-#who{grid-column:1/-1;max-width:420px}#who label,#lock label{display:block;font-weight:500;margin-bottom:6px}#who p{margin:8px 0 0}
-input[type=text],input[type=password]{width:100%;min-height:48px;padding:0 14px;border:1px solid var(--line);border-radius:6px;background:none;color:inherit;font:inherit}input:hover[type=text],input:hover[type=password]{border-color:var(--mut)}
-#lock{max-width:420px;display:grid;gap:18px;margin:28px 0 20px}
-.row{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center}
-#top{display:flex;align-items:center;gap:16px;font-size:15px;color:var(--mut)}
-#saved{margin-left:auto}#top .text{color:var(--ink);flex:none}#bar{height:1px;background:var(--line);margin-top:4px}#bar i{display:block;height:3px;translate:0 -1px;background:var(--ac);width:0;transition:width .3s}
-td:first-child,th:first-child{position:sticky;left:0;background:var(--bg);white-space:normal;min-width:8.5em}
-#line{font:400 clamp(23px,3.9vw,33px)/1.62 "Noto Serif Ethiopic",serif;max-width:none;margin:0 0 10px}
-#say{min-height:11.5em;display:flex;flex-direction:column;justify-content:center;margin:12px 0}#en{margin:0;color:var(--mut)}
-#two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
-.side{padding:4px clamp(12px,3vw,32px) 8px;text-align:center}.side+.side{border-left:1px solid var(--line)}
-.play{position:relative;width:112px;height:112px;padding:0;border:0;font-size:40px;font-weight:300}
-.play svg{position:absolute;inset:0;width:100%;height:100%;rotate:-90deg}.play circle{fill:none;stroke:var(--line);stroke-width:.5}
-.play .p{stroke:var(--ac);stroke-width:1.1;stroke-dasharray:100 200;stroke-dashoffset:101}
-.play:hover circle:first-child{stroke:var(--ink)}
-.st{font-size:15px;color:var(--mut);margin:4px auto 12px}
-details summary{cursor:pointer;min-height:44px;display:inline-flex;align-items:center;font-size:15px;color:var(--mut);text-decoration:underline;text-underline-offset:4px;text-decoration-color:var(--line);list-style:none}
-summary::-webkit-details-marker{display:none}
-.faults{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));text-align:left}
-.faults label{display:flex;gap:9px;align-items:center;min-height:40px;font-size:15px;line-height:1.25;cursor:pointer}
-#scale{margin:28px 0 30px}#scale legend{width:100%;text-align:center;font-size:19px;margin-bottom:16px}
-#opts{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));position:relative}
-#opts::before{content:"";position:absolute;left:10%;right:10%;top:15px;border-top:1px solid var(--line)}
-#opts label{position:relative;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:15px;line-height:1.25;text-align:center;padding:4px 3px;min-height:72px;cursor:pointer}
-#opts input{appearance:none;width:23px;height:23px;border-radius:50%;border:1.5px solid var(--mut);background:var(--bg)}
-#opts input:checked{border-color:var(--ac);background:var(--ac);box-shadow:inset 0 0 0 4px var(--bg)}
-
-.foot{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
-#test .foot{position:sticky;bottom:0;z-index:2;background:var(--bg);border-top:1px solid var(--line);padding:14px 0;margin-top:24px}#hint{margin:0 auto 0 0;color:var(--mut)}#hint.warn,#hint.good{color:var(--ac);font-weight:500}#hint.good{color:var(--ink)}#next{min-width:9em}
-#two textarea{min-height:64px;margin-top:8px;text-align:left}
-textarea{width:100%;min-height:88px;padding:12px;border:1px solid var(--line);border-radius:6px;background:none;font-size:16px}
-.scroll{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:15px}th{font-weight:500;color:var(--mut);text-align:left}th,td{padding:10px 16px 10px 0;border-bottom:1px solid var(--line);white-space:nowrap;font-variant-numeric:tabular-nums}
-kbd{font:inherit}footer{margin-top:64px;padding-top:16px;border-top:1px solid var(--line)}
-@media(max-width:600px){.ask{grid-template-columns:minmax(0,1fr)}.play{width:92px;height:92px}#opts label{font-size:13px;min-height:84px;padding-top:4px}#opts input{width:30px;height:30px}#opts::before{top:19px}
-main{padding-top:16px;padding-bottom:calc(32px + env(safe-area-inset-bottom,0px))}#say{min-height:0;margin:20px 0 22px;justify-content:start}#line{font-size:22px}#en{font-size:15px;line-height:1.4}
-.side{padding:0 8px 4px}.faults{grid-template-columns:minmax(0,1fr)}.faults label{min-height:44px}.st{margin-bottom:2px}#scale{margin:16px 0 8px}#scale legend{font-size:17px;margin-bottom:12px}
-#test .foot{margin:0 -20px;padding:8px 20px calc(10px + env(safe-area-inset-bottom,0px));gap:8px 10px}#test .foot button{flex:1;padding:0 8px}#test #next{flex:1.6}#hint{flex:1 1 100%;font-size:15px}
-#wave{height:110px;margin:16px 0}.ask{margin:20px 0;gap:20px;padding-top:18px}#intro .go{width:100%}#intro .row button{flex:1 1 100%}h2{margin-top:44px}kbd{display:none}}
-#map{margin:14px 0 0}#map summary{font-size:15px}#cells{display:grid;grid-template-columns:repeat(17,minmax(0,1fr));gap:6px;margin:12px 0 10px}
-#cells button{padding:0;min-height:36px;min-width:0;border-radius:6px;font-size:14px;font-variant-numeric:tabular-nums;color:var(--mut);border:1px solid var(--line)}#cells button:hover{border-color:var(--ink);color:var(--ink)}#cells .ok{background:color-mix(in oklab,var(--ac) 16%,var(--bg));border-color:transparent;color:var(--ink)}#cells [aria-current]{box-shadow:0 0 0 2px var(--ac);color:var(--ink)}
-@media(max-width:700px){#cells{grid-template-columns:repeat(7,minmax(0,1fr))}#cells button{min-height:44px}}
-#map p{max-width:none;margin:0}
-@media(min-width:701px) and (max-height:960px){main:has(#test:not([hidden])){padding-top:14px;padding-bottom:0}#test #say{min-height:5.6em;margin:4px 0}#test #line{font-size:26px}#test .play{width:84px;height:84px}#test .foot{margin-top:10px;padding:10px 0}#map{margin-top:8px}#cells{margin:8px 0 6px}#test #scale{margin-top:10px;margin-bottom:0}}
-/* Dashboard. Model colours are a colour-blind-checked set in fixed order; names are always written beside them. */
-:root{--m0:light-dark(#257de0,#338ced);--m1:light-dark(#f47230,#e76624);--m2:light-dark(#00b894,#00a888);--m3:light-dark(#f2a600,#d28e05);--m4:light-dark(#ee7fac,#e24d8b);--m5:light-dark(#008a17,#0aac23);--none:light-dark(#c9c4c9,#595159)}
-main:has(#open:not([hidden])):has(#results:not([hidden])){max-width:1160px}
-.top{display:flex;justify-content:space-between;gap:16px;font-size:15px;margin-bottom:20px}#verdict{font-size:clamp(30px,4.6vw,44px);max-width:22ch}#basis{margin:14px 0 0;min-height:1.5em;max-width:76ch}
-select{min-height:44px;border:1px solid var(--line);border-radius:99px;background:var(--bg);padding:0 14px;font-size:16px;max-width:100%}select:hover{border-color:var(--ink)}
-#filters{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 18px}
-#tabs{display:flex;gap:28px;overflow-x:auto;position:sticky;top:0;background:var(--bg);z-index:3;border-bottom:1px solid var(--line);scrollbar-width:none}
-#tabs button{flex:none;border:0;border-radius:0;padding:0;min-height:50px;color:var(--mut);border-bottom:2px solid transparent}#tabs button:hover{color:var(--ink)}#tabs [aria-selected=true]{color:var(--ink);font-weight:500;border-color:var(--ac)}
-#view{padding-top:28px;min-height:60vh}.lead{max-width:76ch;margin-bottom:36px}
-.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:48px 64px}.panel{margin:0 0 8px}.wide{grid-column:1/-1}.panel h2{margin:0 0 6px;font-size:20px}.panel>.small{margin-bottom:16px}
-.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:24px 32px;margin-bottom:48px}.figs b{display:block;font-weight:300;font-size:36px;line-height:1.15;letter-spacing:-.01em}.figs span{display:block;font-size:15px}.figs small,.srow small,.prow small,#view summary small{font-size:14px;color:var(--mut)}
-.dot{display:inline-block;width:11px;height:11px;border-radius:50%;background:var(--c);margin-right:7px}.legend{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:15px;max-width:none}
-.rank{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 20px;align-items:baseline;padding:10px 0}.rank b{font-weight:500}.rank output{font-size:26px;font-weight:300}.rank .track{grid-column:1/-1}
-.track{position:relative;height:28px;margin:0 7px}.track::before{content:"";position:absolute;inset:13.5px -7px auto;border-top:1px solid var(--line)}.track::after{content:"";position:absolute;left:50%;top:3px;bottom:3px;border-left:1px dashed var(--mut)}
-.track i{position:absolute;top:12px;height:4px;background:var(--c);opacity:.45;border-radius:2px}.track u{position:absolute;top:7px;width:14px;height:14px;margin-left:-7px;border-radius:50%;background:var(--c);box-shadow:0 0 0 2px var(--bg);z-index:1}
-.split{display:flex;align-items:center;gap:10px;font-size:15px;font-variant-numeric:tabular-nums;min-height:28px}.split b{font-weight:400;width:2.8em}.split b:first-child{text-align:right}.split div{flex:1;display:flex;gap:2px;height:14px}.split i{background:var(--c)}.split i:first-child{border-radius:4px 0 0 4px}.split i:last-child{border-radius:0 4px 4px 0}.split i:only-child{border-radius:4px}
-.srow:has(.track+.track){margin-bottom:18px}.srow{display:grid;grid-template-columns:9.5em minmax(0,1fr) 2.6em;gap:16px;align-items:center;min-height:40px}.srow small{text-align:right}
-.five{display:flex;gap:2px;height:34px;margin:8px 0 14px}.five i{background:var(--c);min-width:3px}.five i:first-child{border-radius:4px 0 0 4px}.five i:last-child{border-radius:0 4px 4px 0}.slight{opacity:.5}
-.fkey{display:grid;gap:4px;font-size:15px;margin-bottom:20px}.fkey span{display:flex;align-items:center;gap:9px}.fkey i{width:14px;height:14px;border-radius:3px;background:var(--c);flex:none}.fkey b{margin-left:auto;font-weight:400;font-variant-numeric:tabular-nums}
-.brow{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:16px;align-items:center;padding:7px 0}.bar{display:flex;align-items:center;gap:10px;height:20px}.bar>div{flex:1;position:relative;height:12px}.bar i{position:absolute;inset:0 auto 0 0;background:var(--c);border-radius:0 4px 4px 0;min-width:2px}.bar s{position:absolute;top:5px;height:2px;background:var(--ink)}.bar b{font-weight:400;font-size:15px;width:3.4em;font-variant-numeric:tabular-nums}
-.big{font-size:52px;font-weight:300;line-height:1.1;margin:4px 0 8px}
-.prow{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1.5fr) minmax(0,1.6fr) minmax(0,.9fr);gap:8px 28px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}.prow>div>small{display:block}.name{font-weight:500;min-height:32px}.state{font-size:15px;color:var(--mut)}.state.yes{color:var(--ink)}
-.strip{display:flex;flex-wrap:wrap;gap:5px;margin:4px 0 14px}.strip a{width:28px;height:28px;border-radius:4px;display:grid;place-items:center;position:relative;text-decoration:none;font-size:14px;color:var(--ink)}.strip a.slight{opacity:1}.strip a::before{content:"";position:absolute;inset:0;border-radius:4px;background:var(--c);z-index:-1}.strip a.slight::before{opacity:.5}.strip a.check::before{background:none;border:1px solid var(--mut)}.strip a.repeat{box-shadow:0 0 0 1.5px var(--bg),0 0 0 3px var(--ink);margin:0 3px}#view{position:relative;z-index:0}
-.tools{margin:0 0 16px}.tools input{flex:1 1 260px;width:auto;border-radius:99px}
-#clips>details,.ans{border-top:1px solid var(--line)}#clips summary,.ans summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,15em);gap:6px 28px;padding:14px 0;text-decoration:none;color:var(--ink);font-size:17px;align-items:center}.ans summary{grid-template-columns:minmax(0,1fr)}#view summary:hover .t{color:var(--ac)}#view summary small{display:block;margin-top:3px}#view summary .dot{width:9px;height:9px;margin:0 4px 0 6px}
-.t,.hyp{font-family:"Noto Serif Ethiopic",serif}.body{padding:0 0 22px}.clip{display:grid;grid-template-columns:5em minmax(0,1fr);gap:18px;padding:12px 0;border-top:1px dashed var(--line)}.clip p{margin:0;max-width:none}.clip b{font-weight:500}.clip button,.cite button{padding:0;width:5em;align-self:start}.hyp{line-height:1.9}.hyp ins,.hyp s{text-decoration-thickness:1.5px;text-underline-offset:5px;color:var(--ac)}.hyp s{color:var(--mut)}
-blockquote{margin:0;padding:14px 0;border-top:1px solid var(--line)}blockquote p{margin:0 0 8px;white-space:pre-wrap;overflow-wrap:anywhere}.cite{display:flex;gap:16px;align-items:center}
-.extra{display:flex;flex-wrap:wrap;gap:6px 22px}.extra b{font-weight:400;font-size:19px}.tbl{margin-top:8px}
-#tip{position:fixed;z-index:9;max-width:min(300px,calc(100vw - 16px));background:var(--ink);color:var(--bg);font-size:14px;line-height:1.4;padding:7px 11px;border-radius:6px;pointer-events:none}
-@media(max-width:820px){.grid{grid-template-columns:minmax(0,1fr);gap:40px}.prow{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:600px){#filters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}#tabs{gap:22px;margin-right:-20px;padding-right:20px}.figs{grid-template-columns:repeat(2,minmax(0,1fr))}.srow{grid-template-columns:minmax(0,1fr) auto;gap:0 12px;padding:6px 0}.srow>div{grid-column:1/-1;grid-row:2}.brow{grid-template-columns:minmax(0,1fr);gap:2px}#clips summary{grid-template-columns:minmax(0,1fr)}.strip a{width:32px;height:32px}.clip{grid-template-columns:4.4em minmax(0,1fr);gap:12px}.clip button,.cite button{width:4.4em}}
-@media(prefers-reduced-motion:reduce){*{transition:none!important}}
-</style></head><body>
+<link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/dashboard.css">
+</head><body>
 <div id="banner" role="status" hidden></div>
 <main>
 <section id="intro">
   <h1>Which voice sounds more natural?</h1>
-  <svg id="wave" role="img" aria-label="Two sound waves, one marked A and one marked B"></svg>
-  <p>You hear two computer voices, A and B, read the same Amharic sentence. Listen to both, then say which one sounds more like a real person speaking. Judge how natural the speech is, not whether you like the voice.</p>
-  <p class="mut"><span id="size">34 pairs</span>, about 12 minutes. You can stop and come back on this device. Use headphones in a quiet room if you can.</p>
+  <p class="big-p">You hear two computer voices, A and B, read the same Amharic sentence. Choose the one that sounds more like a real person speaking.</p>
+  <p class="mut">Judge how natural the speech is, not whether you like the voice. There are <span id="size">34 pairs</span>, about 12 minutes. You can stop and come back on this device.</p>
   <div class="ask">
-    <div id="who"><label for="name">Your name</label><input type="text" id="name" maxlength="60" autocomplete="name"><p class="mut small">Taking turns on one device? Each person types their own name.</p></div>
-    <fieldset id="f_level"><legend>Your Amharic</legend>
+    <div id="who"><label for="name">Your name</label><input type="text" id="name" maxlength="60" autocomplete="name"></div>
+    <fieldset id="f_level"><legend>Your Amharic</legend><div class="pills">
       <label><input type="radio" name="level" id="lv1" value="native">Native speaker</label>
       <label><input type="radio" name="level" id="lv2" value="fluent">Fluent, not native</label>
-      <label><input type="radio" name="level" id="lv3" value="some">Some or none</label></fieldset>
-    <fieldset id="f_gear"><legend>Listening on</legend>
+      <label><input type="radio" name="level" id="lv3" value="some">Some or none</label></div></fieldset>
+    <fieldset id="f_gear"><legend>Listening on <span class="mut">(headphones in a quiet room are best)</span></legend><div class="pills">
       <label><input type="radio" name="gear" id="g1" value="headphones">Headphones or earbuds</label>
       <label><input type="radio" name="gear" id="g2" value="speakers">Computer speakers</label>
-      <label><input type="radio" name="gear" id="g3" value="phone">Phone speaker</label></fieldset>
+      <label><input type="radio" name="gear" id="g3" value="phone">Phone speaker</label></div></fieldset>
   </div>
-  <div class="row"><button class="go" id="start" disabled>Start</button><button id="vol">Set your volume</button><span class="mut small" id="need">Fill in all three to start.</span></div>
+  <div class="row"><button class="go" id="start" disabled>Start</button><button id="vol">Test my sound</button><span class="mut small" id="need" role="status">Fill in all three to start.</span></div>
 </section>
 
 <section id="test" hidden>
-  <div id="top"><span id="pos"></span><span id="saved" role="status"></span><button class="text" id="quit">Save and quit</button></div><div id="bar"><i></i></div>
-  <details id="map"><summary id="mapSum"></summary><div id="cells"></div><p class="mut small">Go to any pair, in any order. Filled pairs are done, and you can still change them.</p></details>
+  <div id="top"><span id="pos"></span><span id="saved" role="status"></span><button class="text" id="openMap">All pairs</button><button class="text" id="quit">Stop for now</button></div>
+  <div id="bar"><i></i></div>
   <div id="say"><p id="line" lang="am"></p><p id="en"></p></div>
   <div id="two"></div>
   <fieldset id="scale"><legend id="q">Which one sounds more natural?</legend><div id="opts"></div></fieldset>
-  <div class="foot"><p id="hint" role="status"></p><button id="prev">Back</button><button id="keep">Save</button><button class="go" id="next">Next pair</button></div>
+  <details id="fb"><summary>Add a comment on A or B (optional)</summary><div id="notes"></div></details>
+  <div class="foot"><button class="text" id="prev">Back</button><p id="hint" role="status"></p><button class="go" id="next">Next pair</button></div>
+  <dialog id="map" aria-labelledby="mapSum"><div class="maphead"><h2 id="mapSum"></h2><button id="closeMap">Close</button></div><p class="mut small">Filled pairs are done. You can go back and change any of them.</p><div id="cells"></div></dialog>
 </section>
 
 <section id="elsewhere" hidden>
-  <h1>The test is open in another tab</h1><br>
+  <h1>The test is open in another tab</h1>
   <p>Carry on there, so that no answer is lost. Everything so far is kept.</p>
   <p><button class="go" onclick="location.reload()">Use this tab instead</button></p>
 </section>
 
 <section id="done" hidden>
-  <h1 id="thanks">Thank you</h1><br>
-  <p id="doneMsg"></p>
+  <h1 id="thanks">Thank you</h1>
+  <p id="doneMsg" class="big-p"></p>
   <div id="codeBox" hidden><textarea id="code" readonly aria-label="Your answer code"></textarea><p><button class="go" id="copy">Copy my answers</button></p></div>
   <p class="row"><button class="go" id="resume" hidden>Carry on</button><button id="more">Do another set</button><button id="other">Next person</button><button id="see" hidden>See results</button></p>
 </section>
 
 <section id="results" hidden>
-  <div id="gate"><h1>The dashboard is sealed</h1><br>
+  <div id="gate"><h1>The dashboard is sealed</h1>
     <p>Opening it shows which model is behind each clip. Do your own listening first: sets you start after this are marked and left out of the ranking.</p>
     <form id="lock"><div id="userBox" hidden><label for="user" id="userLabel">Username</label><input type="text" id="user" maxlength="30" pattern="[A-Za-z0-9._\-]{3,30}" title="3 to 30 letters, numbers, dots or dashes" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
       <div><label for="admin">Your name in the listening test, if you took it</label><input type="text" id="admin" maxlength="60" autocomplete="off"></div>
@@ -162,289 +62,18 @@ blockquote{margin:0;padding:14px 0;border-top:1px solid var(--line)}blockquote p
     <p class="mut small" id="lockMsg" role="status"></p>
     <p class="row"><button class="go" id="reveal" form="lock" disabled>Open the dashboard</button><button class="back">Back to the test</button></p></div>
   <div id="open" hidden>
-    <div class="top"><button class="text back">Back to the test</button><span class="row"><button class="text" id="refresh">Refresh</button><button class="text" id="csv">Copy as CSV</button></span></div>
+    <div class="top"><button class="text back">Back to the test</button><span class="row"><button class="text" id="refresh">Refresh</button><button class="text" id="csv">Export answers</button><button class="text" id="clipCsv">Export audio list</button></span></div>
     <h1 id="verdict"></h1><p id="basis" class="mut" role="status"></p>
-    <div id="filters"><select id="fWho" aria-label="Listener"></select><select id="fUse" aria-label="Which answers"></select><select id="fVoice" aria-label="Voice"></select><select id="fKind" aria-label="Kind of sentence"></select></div>
     <div id="tabs" role="tablist" aria-label="Dashboard views"></div>
+    <div id="filters"><select id="fWho" aria-label="Listener"></select><select id="fUse" aria-label="Which answers"></select><select id="fVoice" aria-label="Voice"></select><select id="fKind" aria-label="Kind of sentence"></select><button class="text" id="fClear" hidden>Clear filters</button></div>
     <div id="view" role="tabpanel"></div><div id="tip" role="tooltip" hidden></div>
+    <div id="player" hidden><button id="plStop">Stop</button><div><span id="plName" class="small"></span><div id="plBar"><i></i></div></div></div>
   </div>
 </section>
 <footer class="small mut" id="foot"><p id="privacy">Your name, your answers and your feedback are saved, and the person running this test can read them.</p><button class="text" id="toResults" hidden>Dashboard</button></footer>
 </main>
-<script src="stats.js"></script>
-<script src="dash.js"></script>
-<script src="cloud.js"></script>
-<script>
-{
-const $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
-const OPTS = ['A much better', 'A slightly better', 'No difference', 'B slightly better', 'B much better'];
-const FAULTS = { word: 'Wrong or missing word', number: 'Number read wrong', gemination: 'Wrong gemination', robotic: 'Robotic or flat', rhythm: 'Odd pauses or speed', noise: 'Noise or glitch' };
-const STORE = 'tts-blind-v2', pct = x => Math.round(100 * x) + '%';
-let D, db = null, uid = null, editor = false, me = { lid: crypto.randomUUID(), sessions: {}, cur: null, name: '', revealed: [] };
-try { me = { ...me, ...JSON.parse(localStorage.getItem(STORE) || '{}') } } catch {}
-let away = false; // another tab has taken over, so this one must not write
-const keep = () => { if (!away) try { localStorage.setItem(STORE, JSON.stringify(me)) } catch {} };
-const show = id => { stop(); for (const s of ['intro', 'test', 'elsewhere', 'done', 'results']) $(s).hidden = s !== id; $('foot').hidden = id === 'test' || id === 'results'; scrollTo(0, 0) };
-
-addEventListener('storage', e => { if (e.key !== STORE || away) return; away = true; if ($('results').hidden) show('elsewhere') });
-
-/* Drawing: two voices, one above the line and one below */
-const draw = () => { const w = $('wave').clientWidth, h = $('wave').clientHeight, n = Math.floor(w / 9), env = (x, a, b) => (Math.abs(Math.sin(x * a) * Math.sin(x * b + 1)) * .85 + .1) * Math.sin(Math.PI * Math.min(1, x * 1.02)) ** .4;
-  $('wave').innerHTML = Array.from({ length: n }, (_, i) => { const x = (i + .5) / n, X = 24 + x * (w - 24), m = h / 2; return `<line x1="${X}" x2="${X}" y1="${m - 5}" y2="${m - 5 - env(x, 17, 41) * (m - 12)}"/><line class="b" x1="${X}" x2="${X}" y1="${m + 5}" y2="${m + 5 + env(x, 19, 33) * (m - 12)}"/>` }).join('') + `<text x="0" y="${h / 2 - 12}">A</text><text x="0" y="${h / 2 + 24}">B</text>` };
-const waveSize = new ResizeObserver(draw); waveSize.observe($('wave'));
-
-/* Playback: a clip counts as heard only when it has played through without skipping */
-const player = new Audio(), packs = {}, urls = {}; let on = null, raf = 0, loading = false;
-const grab = (n, tries = 3) => fetch(`p/${n}.json`).then(r => { if (!r.ok) throw Error(r.status); return r.json() }).catch(e => { if (tries < 2) throw e; return new Promise(r => setTimeout(r, 700)).then(() => grab(n, tries - 1)) });
-const pack = n => packs[n] ||= grab(n).catch(e => { delete packs[n]; throw e });
-const load = async (text, id) => urls[id] ||= URL.createObjectURL(new Blob([Uint8Array.from(atob((await pack(D.pack[text]))[id]), c => c.charCodeAt(0))], { type: 'audio/mpeg' }));
-function stop() { player.pause(); cancelAnimationFrame(raf); loading = false; if (on === 0 || on === 1) paintSide(on); document.querySelectorAll('[data-c]').forEach(b => b.textContent = 'Play'); on = null }
-function ring() { if (on !== 0 && on !== 1) return; const c = $('two').children[on]?.querySelector('.p'); if (c && player.duration) c.style.strokeDashoffset = 100 - 100 * player.currentTime / player.duration; raf = requestAnimationFrame(ring) }
-async function play(side, text, id) {
-  if (on === side && loading) return;
-  if (on === side) { if (side !== 0 && side !== 1) return stop(); if (player.paused) { player.play(); ring() } else player.pause(); $('two').children[side].querySelector('.st').textContent = player.paused ? 'Paused. Tap to go on' : 'Playing'; return }
-  stop(); on = side; loading = true; if (side === 0 || side === 1) $('two').children[side].querySelector('.st').textContent = 'Loading';
-  try { const url = await load(text, id); if (on !== side) return; loading = false; player.src = url; await player.play(); if (side === 0 || side === 1) { $('two').children[side].querySelector('.st').textContent = 'Playing'; ring(); ready() } }
-  catch (e) { if (on !== side || e.name === 'AbortError') return; on = null; loading = false; const m = 'That clip did not load. Tap again.'; if (side === 0 || side === 1) $('two').children[side].querySelector('.st').textContent = m; else if (side === 'volume') { $('need').hidden = false; $('need').textContent = m } else { document.querySelectorAll('[data-c]').forEach(b => b.textContent = b.dataset.c === side ? 'Retry' : 'Play') } }
-}
-player.onended = () => { const s = on; const pairOn = s === 0 || s === 1; if (pairOn) { draft.heard[s]++; keep() } stop(); if (pairOn) { ready(); if (!draft.heard[1 - s]) { const now = me.cur.at; $('two').children[1 - s].querySelector('.st').textContent = 'Up next'; setTimeout(() => { if (on === null && !$('test').hidden && me.cur?.at === now && !draft.heard[1 - s]) play(1 - s, trial()[0], trial()[2 - s]) }, 700) } } };
-
-/* One pair at a time */
-// Answers are kept in the order they were given, and each is matched to its pair by its two clips.
-let draft;
-const trial = (n = me.cur.at) => D.sets[me.cur.set][n], given = (n = me.cur.at) => me.cur.ans.findIndex(x => x.a === trial(n)[1] && x.b === trial(n)[2]);
-const nextOpen = () => { const all = D.sets[me.cur.set].length; for (let i = 1; i < all; i++) { const n = (me.cur.at + i) % all; if (given(n) < 0) return n } return null };
-const shape = x => JSON.stringify([x.p, x.ta, x.tb, x.na, x.nb]);
-// Leaving a pair records it if both clips were heard and a choice was made. Otherwise it waits as a draft.
-function leave() {
-  stop(); draft.ms += Date.now() - draft.from; draft.from = Date.now();
-  if (lacks() !== null || draft.p === null) return keep();
-  const t = trial(), i = given(), x = { a: t[1], b: t[2], p: draft.p, ta: draft.t[0], tb: draft.t[1], na: draft.note[0].trim(), nb: draft.note[1].trim(), plays: draft.heard, ms: draft.ms };
-  if (i < 0) me.cur.ans.push(x);
-  else if (shape(x) !== shape(me.cur.ans[i])) {
-    if (me.cur.blind > i) { me.cur.ans.splice(i, 1); me.cur.ans.push(x); me.cur.blind-- } // changed after the models were known
-    else me.cur.ans[i] = x;
-  }
-  delete me.cur.drafts[me.cur.at]; keep();
-}
-const tell = (text, kind) => { $('hint').textContent = text; $('hint').className = kind };
-function go(n) {
-  const from = me.cur.at, begun = draft.heard[0] || draft.heard[1] || draft.p !== null; leave(); const ok = given() >= 0;
-  me.cur.at = n; keep(); pair(); save(); scrollTo(0, 0);
-  if (ok) tell(`✓ Pair ${from + 1} saved`, 'good'); else if (begun) tell(`Pair ${from + 1} not saved. It is not finished`, 'warn');
-}
-function paintSide(s) { const el = $('two').children[s]; if (!el) return; el.querySelector('.p').style.strokeDashoffset = draft.heard[s] ? 0 : 101; el.querySelector('.st').textContent = draft.heard[s] ? 'Heard. Tap to replay' : 'Tap to listen' }
-const lacks = () => !draft.heard[0] ? 0 : !draft.heard[1] ? 1 : null; // the side still to be heard to its end
-function ready() {
-  const l = lacks(), full = l === null && draft.p !== null, last = nextOpen() === null;
-  $('hint').textContent = l !== null ? (on === l ? `Playing ${'AB'[l]}` : `Listen to ${'AB'[l]} to the end`) : full ? (given() < 0 ? 'Not saved yet. Press Save or Next pair' : '✓ This pair is saved') : '✓ You listened to both. Now choose one';
-  $('next').textContent = last ? 'Finish' : 'Next pair'; $('hint').className = ''; $('next').classList.toggle('go', full);
-}
-function pair() {
-  const all = D.sets[me.cur.set].length;
-  if (me.cur.draft) { (me.cur.drafts ||= {})[me.cur.ans.length] = me.cur.draft; me.cur.draft = null } // saved before pairs could be taken in any order
-  me.cur.drafts ||= {}; if (!trial()) { me.cur.at = all - 1; me.cur.at = nextOpen() ?? all - 1 }
-  const n = me.cur.at, t = trial(), was = me.cur.ans[given()], done = me.cur.ans.length;
-  draft = me.cur.drafts[n] ||= was ? { heard: [...was.plays], p: was.p, t: [[...was.ta], [...was.tb]], note: [was.na, was.nb], ms: was.ms } : { heard: [0, 0], p: null, t: [[], []], note: ['', ''], ms: 0 };
-  draft.ms ||= 0; draft.from = Date.now();
-  $('pos').textContent = `${me.cur.name}, pair ${n + 1} of ${all}`; $('prev').disabled = !n; $('bar').firstChild.style.width = 100 * done / all + '%';
-  $('mapSum').textContent = `All pairs, ${done} of ${all} done`;
-  $('cells').innerHTML = Array.from({ length: all }, (_, i) => { const ok = given(i) >= 0; return `<button data-n="${i}" class="${ok ? 'ok' : ''}" ${i === n ? 'aria-current="true"' : ''} aria-label="Pair ${i + 1}, ${ok ? 'done' : 'not done'}">${i + 1}</button>` }).join('');
-  $('line').textContent = D.texts[t[0]]; $('en').textContent = D.en[t[0]];
-  $('two').innerHTML = ['A', 'B'].map((l, s) => `<div class="side"><button class="play" id="play${l}" data-s="${s}" aria-label="Play ${l}"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.5" pathLength="100"/><circle class="p" cx="18" cy="18" r="16.5" pathLength="100"/></svg>${l}</button><p class="st" role="status"></p>
-    <details ${draft.t[s].length || draft.note[s] ? 'open' : ''}><summary>Feedback on ${l}</summary><div class="faults">${Object.entries(FAULTS).map(([k, v]) => `<label><input type="checkbox" id="x${l}${k}" data-s="${s}" value="${k}" ${draft.t[s].includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div><textarea id="note${l}" data-s="${s}" maxlength="600" placeholder="Anything else about ${l}" aria-label="Written feedback on ${l}">${esc(draft.note[s])}</textarea></details></div>`).join('');
-  $('opts').innerHTML = OPTS.map((o, i) => `<label><input type="radio" name="p${n}" id="p${i}" value="${i - 2}" ${draft.p === i - 2 ? 'checked' : ''}>${o}</label>`).join('');
-  paintSide(0); paintSide(1); ready();
-  load(t[0], t[1]).catch(() => {});
-  const up = D.sets[me.cur.set][n + 1]; if (up) setTimeout(() => load(up[0], up[1]).catch(() => {}), 1500);
-}
-$('two').addEventListener('click', e => { const b = e.target.closest('.play'); if (b) play(+b.dataset.s, trial()[0], trial()[+b.dataset.s + 1]) });
-$('two').addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') { draft.note[e.target.dataset.s] = e.target.value; keep() } });
-// Safari does not always send 'change' for radios and checkboxes that were just drawn, so read the state on click too.
-for (const ev of ['click', 'change']) {
-  $('opts').addEventListener(ev, e => { if (e.target.type === 'radio') { draft.p = +e.target.value; keep(); ready() } });
-  $('two').addEventListener(ev, e => { if (e.target.type === 'checkbox') { const s = e.target.dataset.s; draft.t[s] = [...$('two').children[s].querySelectorAll('input:checked')].map(x => x.value); keep() } });
-}
-// Next moves on only from a finished pair. Otherwise it says what is missing.
-const missing = () => { const [a, b] = draft.heard; return !a && !b ? 'You have not listened to both clips to the end' : !a || !b ? `You have not listened to ${a ? 'B' : 'A'} to the end` : draft.p === null ? 'Choose which one sounds more natural' : '' };
-const warn = () => tell(`Not saved yet. ${missing()}.`, 'warn');
-$('next').onclick = () => {
-  if (missing()) return warn();
-  const n = nextOpen(); if (n !== null) return go(n);
-  leave();
-  me.cur.done = new Date().toISOString(); me.last = me.cur.sid; const s = me.cur; me.sessions[s.sid] = s; me.cur = null; keep(); finish(); save();
-};
-$('prev').onclick = () => go(me.cur.at - 1);
-$('keep').onclick = () => { leave(); pair(); save(); if (missing()) warn(); else tell(`✓ Pair ${me.cur.at + 1} saved`, 'good') };
-addEventListener('keydown', e => {
-  if ($('test').hidden || e.target.tagName === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
-  const k = e.key.toLowerCase();
-  if (k === 'a' || k === 'b') play(+(k === 'b'), trial()[0], trial()[k === 'b' ? 2 : 1]);
-  else if (/^[1-5]$/.test(k)) $('p' + (k - 1)).click();
-  else if (k === 'enter' && !/BUTTON|SUMMARY/.test(document.activeElement.tagName)) { e.preventDefault(); const l = lacks(); if (l !== null) { if (on !== l) play(l, trial()[0], trial()[l + 1]) } else if (draft.p !== null) $('next').click() }
-});
-
-/* Saving: this device always; the shared store when the viewer may write there */
-const bare = s => ({ name: s.name, set: s.set, level: s.level, gear: s.gear, started: s.started, done: s.done || null, after: !!s.after, blind: s.blind ?? null, ans: s.ans });
-let saving = false, dirty = false, synced = false, stored = {};
-let again = 0, pause = 4000; // after a failed save: try again on its own, less and less often
-addEventListener('online', () => { if (again) save() });
-async function save() {
-  if (away) return; clearTimeout(again); again = 0;
-  if (!db || !uid || D.rehearsal) { $('saved').textContent = 'Kept on this device'; return }
-  if (saving) { dirty = true; return }
-  saving = true; synced = false; $('saved').textContent = 'Saving'; const last = me.last;
-  const all = { ...me.sessions, ...(me.cur ? { [me.cur.sid]: me.cur } : {}) };
-  try { await db.doc('votes/' + uid).set({ sessions: { ...stored, ...Object.fromEntries(Object.entries(all).map(([k, s]) => [k, bare(s)])) } }); $('saved').textContent = 'Saved'; me.saved = last; synced = true; pause = 4000; keep() }
-  catch { $('saved').textContent = 'Kept on this device'; again = setTimeout(save, pause); pause = Math.min(pause * 2, 120000) }
-  saving = false; if (!$('done').hidden) finish(false); if (dirty) { dirty = false; save() }
-}
-const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s) }, unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
-const encode = o => b64(new TextEncoder().encode(JSON.stringify(o))), decode = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0))));
-function finish(move = true) {
-  const open = !!me.cur, s = me.cur || me.sessions[me.last], ok = open ? synced : me.saved === me.last, all = D.sets[s.set].length;
-  $('thanks').textContent = open ? `Saved, ${s.name}` : `Thank you, ${s.name}`; $('resume').hidden = !open; $('see').hidden = !editor;
-  $('doneMsg').textContent = D.rehearsal ? 'This was a rehearsal, so nothing was sent.' : open && ok ? `${s.ans.length} of ${all} pairs answered. Carry on now, or come back on this device and type the same name.` : open ? `${s.ans.length} of ${all} pairs answered, kept on this device. To hand in what you have so far, copy the code below and send it to the person who invited you.` : ok ? 'Your set is finished and saved. Another set uses different pairs, and every extra set makes the result firmer.' : 'Your answers are on this device only. Copy the code below and send it to the person who invited you.';
-  $('codeBox').hidden = ok || D.rehearsal || !s.ans.length; $('code').value = encode({ lid: me.lid, sid: s.sid, s: bare(s) });
-  $('more').hidden = open || !freeSets().length; if (move) show('done');
-}
-$('copy').onclick = async () => { try { await navigator.clipboard.writeText($('code').value); $('copy').textContent = 'Copied' } catch { $('code').select() } };
-
-/* Start */
-// Sets this person has not had, and if possible ones nobody on this device has had.
-const freeSets = () => {
-  const past = [...Object.values(me.sessions), ...Object.values(stored)], used = l => new Set(l.map(s => s.set)), mine = used(past.filter(s => low(s.name) === low(me.name))), any = used(past);
-  const left = D.sets.map((_, i) => i).filter(i => !mine.has(i)), fresh = left.filter(i => !any.has(i)); return fresh.length ? fresh : left;
-};
-const picked = n => document.querySelector(`input[name=${n}]:checked`)?.value;
-const low = s => (s || '').trim().toLowerCase();
-function begin() { const free = freeSets(); me.cur = { sid: crypto.randomUUID().slice(0, 8), name: me.name.trim(), set: free[Math.floor(Math.random() * free.length)], level: me.level, gear: me.gear, started: new Date().toISOString(), after: me.revealed.includes(low(me.name)), ans: [], at: 0, drafts: {} }; keep(); show('test'); pair() }
-const parked = () => [me.cur, ...Object.values(me.sessions)].find(s => s && !s.done && valid(s) && low(s.name) === low(me.name));
-const canStart = () => { me.name = $('name').value; me.level = picked('level'); me.gear = picked('gear'); const ok = D && low(me.name) && me.level && me.gear; $('start').disabled = !ok; $('need').hidden = !!ok; $('start').textContent = D && low(me.name) && parked() ? 'Continue' : 'Start' };
-$('intro').addEventListener('input', () => { canStart(); keep() });
-const wake = () => { player.src = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA=='; player.play().catch(() => {}) };
-$('start').onclick = () => {
-  wake();
-  const mine = parked();
-  if (me.cur && me.cur !== mine) me.sessions[me.cur.sid] = me.cur; // someone else's unfinished set waits for them
-  if (!mine) return begin();
-  delete me.sessions[mine.sid]; me.cur = mine; me.cur.level = me.level; me.cur.gear = me.gear; keep(); show('test'); pair();
-};
-$('other').onclick = () => { me.name = ''; me.level = me.gear = null; keep(); $('name').value = ''; document.querySelectorAll('#intro input[type=radio]').forEach(x => x.checked = false); show('intro'); canStart(); $('name').focus() };
-$('more').onclick = begin;
-$('quit').onclick = () => { leave(); finish(); save() };
-$('cells').onclick = e => { const n = e.target.dataset.n; if (n === undefined) return; if (innerWidth <= 700) $('map').open = false; if (+n !== me.cur.at) go(+n) };
-$('map').open = innerWidth > 700 && innerHeight > 720;
-$('resume').onclick = () => { wake(); show('test'); pair() };
-$('see').onclick = () => $('toResults').click();
-$('vol').onclick = () => { if (D) play('volume', D.sets[0][0][0], D.sets[0][0][1]) };
-
-/* Results, for editors: the answer key sits behind a read rule, so nobody else can load it */
-let docs, key, asr, login, vault; // login: only outside claude.ai, where the admin signs in by username. vault: the database as the admin sees it
-$('toResults').onclick = async () => {
-  show('results'); if (key) return results();
-  $('admin').value ||= me.name; $('lockMsg').textContent = 'Checking the lock';
-  try {
-    login = window.claude.own ? await window.claude.use('admin') : null; vault = login ? null : db; $('userBox').hidden = !login; $('user').required = !!login;
-    fresh = login ? !await login.isSet() : !(await db.doc('key/lock').get()).exists; if (login) $('userLabel').textContent = fresh ? 'Choose a username' : 'Username';
-    $('pwLabel').textContent = fresh ? 'Choose a password, 8 characters or more' : 'Password'; $('pw').autocomplete = fresh ? 'new-password' : 'current-password'; $('pw2Box').hidden = !fresh; $('pw2').required = fresh;
-    $('lockMsg').textContent = fresh ? (login ? 'This is set up once, and becomes the only login. ' : '') + 'The password encrypts the answer key. Nobody can look it up later, so keep it somewhere safe.' : ''; $('reveal').disabled = false;
-  } catch { $('lockMsg').textContent = 'The dashboard could not be reached. Reload to try again.' }
-};
-/* box.json holds the answer key and transcripts, encrypted. Its secret sits in the database, itself encrypted
-   with the admin's password (PBKDF2, AES-GCM) once one is chosen. The password is never stored. */
-let fresh = false;
-const derive = async (pw, salt) => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', iterations: 600000, salt }, await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
-async function seal(pw, secret) {
-  const salt = crypto.getRandomValues(new Uint8Array(16)), iv = crypto.getRandomValues(new Uint8Array(12));
-  return { salt: b64(salt), iv: b64(iv), data: b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, await derive(pw, salt), unb64(secret)))) };
-}
-const unseal = async (pw, l) => b64(new Uint8Array(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(l.iv) }, await derive(pw, unb64(l.salt)), unb64(l.data))));
-async function openBox(secret) {
-  const box = await (await fetch('box.json')).json(), k = await crypto.subtle.importKey('raw', unb64(secret), 'AES-GCM', false, ['decrypt']);
-  const zip = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, k, unb64(box.data));
-  return new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
-}
-$('lock').onsubmit = async e => {
-  e.preventDefault(); const pw = $('pw').value, say = m => { $('lockMsg').textContent = m; $('reveal').disabled = false };
-  if (fresh && pw !== $('pw2').value) return say('The two passwords are different.');
-  $('reveal').disabled = true; $('lockMsg').textContent = 'Opening';
-  if (login) try { vault = await login.login($('user').value, pw, fresh) } catch (e) { return say(/credential|password|user/.test(e.code) ? 'That username or password does not match.' : /too-many/.test(e.code) ? 'Too many tries. Wait a few minutes.' : /permission/.test(e.code) ? 'The dashboard already has an owner. Reload and log in.' : 'The login did not go through. Try again.') }
-  try {
-    fresh = false; $('pw2Box').hidden = true; $('pw2').required = false;
-    const [l, m] = await Promise.all(['lock', 'main'].map(x => vault.doc('key/' + x).get()));
-    let secret;
-    if (l.exists) { 
-      try { secret = await unseal(pw, l.data()) } catch {
-        if (!login) return say('That password does not match.');
-        // Logged in, but the key was locked with an earlier password. Ask for it once, then lock it with this one.
-        if (!$('old').value) { $('oldBox').hidden = false; $('old').focus(); return say('You are logged in. The answer key is still locked with the password you chose on the claude.ai dashboard. Enter it once, and from then on this login is enough.') }
-        try { secret = await unseal($('old').value, l.data()) } catch { return say('The earlier password does not match.') }
-        await vault.doc('key/lock').set(await seal(pw, secret));
-      }
-    }
-    else if (m.exists) { secret = m.data().box; await vault.doc('key/lock').set(await seal(pw, secret)); await vault.doc('key/main').delete() }
-    else return say('The answer key has not been loaded yet.');
-    ({ key, asr } = await openBox(secret));
-  } catch { return say('The dashboard could not be opened. Try again.') }
-  $('pw').value = $('pw2').value = $('old').value = '';
-  const who = low($('admin').value); if (who && !me.revealed.includes(who)) me.revealed.push(who); for (const s of [me.cur, ...Object.values(me.sessions)]) if (s && !s.done && s.blind == null && low(s.name) === who) s.blind = s.ans.length; keep(); if (me.cur) save(); results();
-};
-$('refresh').onclick = () => results();
-document.querySelectorAll('.back').forEach(b => b.onclick = () => { show('intro'); canStart() });
-// People can write anything into their own document, so keep only what the test could have produced.
-function tidy(sessions) {
-  const text = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', of = (x, list) => list.includes(x) ? x : '', faults = x => Array.isArray(x) ? Object.keys(FAULTS).filter(k => x.includes(k)) : [], out = {};
-  for (const [sid, s] of Object.entries(sessions || {})) {
-    if (!Array.isArray(s?.ans)) continue;
-    const seen = new Set(), ans = s.ans.filter(t => {
-      if (typeof t?.a !== 'string' || typeof t.b !== 'string' || ![-2, -1, 0, 1, 2].includes(t.p) || seen.has(t.a + t.b)) return false;
-      seen.add(t.a + t.b); const A = key.clips[t.a], B = key.clips[t.b]; return !A || !B || A[1] === B[1];
-    }).slice(0, D.sets[0].length).map(t => ({ a: t.a, b: t.b, p: t.p, ta: faults(t.ta), tb: faults(t.tb), na: text(t.na, 600), nb: text(t.nb, 600), ms: t.ms > 0 && t.ms < 1e9 ? t.ms : null }));
-    out[sid] = { name: text(s.name, 60), level: of(s.level, ['native', 'fluent', 'some']), gear: of(s.gear, ['headphones', 'speakers', 'phone']), started: text(s.started, 40), done: s.done ? 'yes' : null, after: !!s.after, blind: Number.isInteger(s.blind) ? s.blind : null, ans };
-  }
-  return out;
-}
-async function results() {
-  $('gate').hidden = true; $('open').hidden = false; $('verdict').textContent = 'Reading the answers';
-  try {
-    const v = await vault.collection('votes').limit(1000).get(); docs = v.docs.map(d => ({ id: d.id, sessions: tidy(d.data().sessions) }));
-    // The same set can arrive twice, saved and as a pasted code. Keep the fuller copy.
-    const best = {}; for (const d of docs) for (const [sid, s] of Object.entries(d.sessions || {})) if (!best[sid] || s.ans.length > best[sid].n) best[sid] = { id: d.id, n: s.ans.length };
-    for (const d of docs) d.sessions = Object.fromEntries(Object.entries(d.sessions || {}).filter(([sid]) => best[sid].id === d.id));
-  } catch { $('verdict').textContent = 'The answers could not be read. Reload to try again.'; return }
-  dash.show(docs, key, asr);
-}
-const dash = makeDashboard({ $, esc, FAULTS, stop, D: () => D, playing: () => on, play: (...a) => play(...a) });
-$('view').addEventListener('click', async e => {
-  if (e.target.id !== 'add') return;
-  let ok = 0, bad = 0;
-  for (const line of $('paste').value.split('\n').filter(x => x.trim())) try {
-    const { lid, sid, s } = decode(line); if (!/^[\w-]{8,40}$/.test(lid) || !/^[\w-]{4,40}$/.test(sid) || !Array.isArray(s.ans)) throw 0;
-    const ref = vault.doc('votes/code-' + lid), was = await ref.get(); await ref.set({ sessions: { ...(was.exists ? was.data().sessions : {}), [sid]: s } }); ok++;
-  } catch { bad++ }
-  const said = `${ok} added` + (bad ? `, ${bad} not readable` : ''); if (ok) await results(); if ($('addMsg')) $('addMsg').textContent = said;
-});
-$('csv').onclick = async () => { const f = ['name', 'session', 'sentence', 'voice', 'cat', 'a', 'b', 'p', 'ms', 'ta', 'tb', 'na', 'nb'], rows = dash.rows(), t = [f, ...rows.map(x => f.map(k => { const v = Array.isArray(x[k]) ? x[k].join(' ') : String(x[k]); return /^[=+@-]/.test(v) && ['name', 'na', 'nb'].includes(k) ? `"'${v.replaceAll('"', '""')}"` : /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v }))].map(x => x.join(',')).join('\n'); try { await navigator.clipboard.writeText(t); $('csv').textContent = `${rows.length} copied` } catch { $('csv').textContent = 'Copying was blocked' } setTimeout(() => { $('csv').textContent = 'Copy as CSV' }, 2500) };
-
-/* Boot */
-const valid = s => !!D.sets[s.set] && s.ans.every(x => D.sets[s.set].some(t => x.a === t[1] && x.b === t[2]));
-$('name').value = me.name;
-for (const n of ['level', 'gear']) { const x = document.querySelector(`input[name=${n}][value="${me[n]}"]`); if (x) x.checked = true }
-const booted = fetch('trials.json').then(r => r.json()).then(d => {
-  D = d; $('size').textContent = `${D.sets[0].length} pairs`;
-  if (me.cur && !valid(me.cur)) { me.cur = null; keep() }
-  if (D.rehearsal) { $('banner').hidden = false; $('banner').textContent = 'Rehearsal: these clips are stand-in voices, not the models. Nothing is saved.'; $('privacy').hidden = true }
-  canStart();
-}).catch(() => { $('need').textContent = 'The test did not load. Reload the page.' });
-(async () => {
-  const [d, user] = await Promise.all([window.claude?.use?.('db'), window.claude?.use?.('user')]);
-  if (!d || !user) { $('privacy').textContent = 'Your answers stay on this device until you send them.'; return }
-  await booted; if (!D) return;
-  uid = await user.id(); editor = (await user.canEdit()) ?? false; $('toResults').hidden = !editor;
-  if (uid) try { const s = await d.doc('votes/' + uid).get(); if (s.exists) stored = s.data().sessions || {}; db = d; if (me.cur?.ans.length || (me.last && me.saved !== me.last)) save() } catch {}
-  if (editor) db = d;
-  if (location.hash === '#admin' && editor) $('toResults').click();
-})().catch(() => {});
-}
-</script></body></html>
+<script src="js/stats.js"></script>
+<script src="js/dash.js"></script>
+<script src="js/cloud.js"></script>
+<script src="js/app.js"></script>
+</body></html>

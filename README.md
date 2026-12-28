@@ -4,5 +4,54 @@ A listening test. You hear two voices read the same Amharic sentence and say whi
 
 **Take the test: https://anshulsc.github.io/amharic-voice-test/**
 
-Which model made each clip is hidden until the test is over, and `box.json` holds it encrypted. Answers are saved in
+Which model made each clip is hidden until the test is over, and `data/box.json` holds it encrypted. Answers are saved in
 Firebase, in Frankfurt. Only the person running the test can read them.
+
+## What is where
+
+| Path | What it is |
+|---|---|
+| `index.html`, `css/` | The page and its styles |
+| `js/app.js` | The listening test: playing, answering, saving |
+| `js/dash.js` | The dashboard, at `#admin` |
+| `js/stats.js` | Ranking and word error statistics |
+| `js/cloud.js` | Firebase |
+| `audio/` | Every clip, as `<clip id>.mp3` |
+| `data/trials.json` | Sentences, translations and the sets of pairs |
+| `data/box.json` | The answer key and transcripts, encrypted |
+| `tools/build.py` | Adds models and makes new sets |
+| `tools/audio.py` | Checks `audio/` |
+
+## Add a model
+
+You need [uv](https://docs.astral.sh/uv/), which fetches everything else.
+
+1. `uv run tools/build.py --list` writes `models/sentences.csv`, with each sentence and the file name to use.
+2. Synthesise them and put the clips in one folder for each model. The folder name is the name the dashboard shows.
+
+       models/My new model/n1_female.wav
+       models/My new model/n1_male.wav
+
+3. `uv run tools/build.py` levels the loudness, hides the names and makes 40 new sets that compare all models evenly.
+   Use `--compare "Model A,Model B"` to compare only some. The first time, it asks for the build key: open the dashboard,
+   go to **About** and choose **Copy build key**.
+4. `git add audio data && git commit -m "New sets" && git push`
+
+Earlier answers are kept and still count. To test other sentences, add rows to `models/sentences.csv`. An improved version of a
+model needs its own folder name, such as `My model v2`. New models have no word error figures, because those come from
+transcripts made elsewhere. `models/` and `private/` are never committed.
+
+## Audio
+
+Clips sit in one folder under meaningless ids on purpose. This repository is public, so a folder or file named after a model
+would give the answer away. To see what each file is, open the dashboard and choose **Export audio list**. Keep that list
+out of the repository.
+
+    python3 tools/audio.py               # check that every clip is there and that no name or tag gives a model away
+    python3 tools/audio.py --unpack p    # first turn packed clips (p/*.json) into MP3 files
+
+## Run it locally
+
+    python3 -m http.server
+
+Then open http://localhost:8000. Answers stay in your browser.
