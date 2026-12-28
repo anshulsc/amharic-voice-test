@@ -81,15 +81,23 @@ function makeDashboard({ $, esc, tasks, taskOf, D, FAULTS, play, stop, playing }
     return seen.size === ids.length;
   }
   // Choosing the tasks. Nothing changes for listeners until the file is on GitHub.
+  const alike = (t, l) => { const m = modelsIn(t); return m.length === l.length && l.every(x => m.includes(x)) };
+  // Everything that can be ticked: each pair of models, and any current task that mixes more than two.
+  function choices() {
+    const all = Object.keys(key.names).filter(m => m !== '!' && Object.values(key.current).some(c => c[m]));
+    return [...all.flatMap((a, i) => all.slice(i + 1).map(b => [a, b])), ...tasks().map(modelsIn).filter(m => m.length > 2)];
+  }
+  // Ticking a current task again brings back the same task, with its answers.
+  const tick = (l, on) => { S.plan = S.plan.filter(t => !alike(t, l)); if (on) { const now = tasks().filter(t => alike(t, l)); S.plan.push(...(now.length ? now.map(t => ({ ...t })) : [{ models: l }])) } };
   function planner() {
     S.plan ||= tasks().map(t => ({ ...t }));
-    const all = Object.keys(key.names).filter(m => m !== '!' && Object.values(key.current).some(c => c[m])), pick = (id, i, what) => `<select id="${id}" aria-label="${what}">${all.map((m, k) => `<option value="${esc(m)}" ${k === i ? 'selected' : ''}>${label(m)}</option>`).join('')}</select>`;
+    const list = choices(), on = list.map(l => S.plan.some(t => alike(t, l))), n = S.plan.length;
     const changed = S.plan.some(t => t.models) || S.plan.length !== tasks().length, repo = location.hostname.endsWith('.github.io') ? `https://github.com/${location.hostname.split('.')[0]}/${location.pathname.split('/')[1]}/upload/main/data` : '';
-    return `<ol class="plan">${S.plan.map((t, i) => `<li><span>${titleHtml(t)}${t.models ? ' <small>new</small>' : ''}</span><button class="text" data-drop="${i}" aria-label="Remove ${esc(title(t))}">Remove</button></li>`).join('')}</ol>
-      <div class="row add">${pick('mA', 0, 'First model')}<span class="mut">against</span>${pick('mB', 1, 'Second model')}<button id="addTask">Add task</button>${all.length > 2 ? '<button id="addAll">Add every pair</button>' : ''}</div>
+    return `<div class="ticks">${list.map((l, i) => `<label><input type="checkbox" data-pair="${i}" ${on[i] ? 'checked' : ''}><span>${titleHtml({ models: l })}${tasks().some(t => alike(t, l)) ? '<small>running now</small>' : ''}</span></label>`).join('')}</div>
+      <p class="row add"><b>${many(n, 'task')} ticked</b>${n ? `<span class="mut">about ${n * 12 < 90 ? `${n * 12} minutes` : `${+(n / 5).toFixed(1)} hours`} for each person</span>` : ''}${list.length > 1 ? `<button id="tickAll" ${on.every(Boolean) ? 'disabled' : ''}>Tick all</button><button id="tickNone" ${n ? '' : 'disabled'}>Untick all</button>` : ''}</p>
       <p class="small" role="status" id="planNote">${esc(S.note)}</p>
       <p class="row"><button class="go" id="makeTasks" ${changed && S.plan.length ? '' : 'disabled'}>Download the new test</button>${changed ? '<button class="text" id="undoPlan">Undo changes</button>' : ''}</p>
-      <p class="mut small">This saves a file called trials.json. To put it online, ${repo ? `<a href="${esc(repo)}" target="_blank" rel="noopener">open the data folder on GitHub</a>` : 'open the data folder of your repository on GitHub'}, drop the file there and choose Commit changes. Listeners see the new tasks about a minute later. Removing a task hides it from listeners and keeps its answers.</p>`;
+      <p class="mut small">This saves a file called trials.json. To put it online, ${repo ? `<a href="${esc(repo)}" target="_blank" rel="noopener">open the data folder on GitHub</a>` : 'open the data folder of your repository on GitHub'}, drop the file there and choose Commit changes. Listeners see the new tasks about a minute later. Unticking a task hides it from listeners and keeps its answers.</p>`;
   }
   async function makeTasks() {
     const say = t => { S.note = t; draw() };
@@ -135,7 +143,7 @@ function makeDashboard({ $, esc, tasks, taskOf, D, FAULTS, play, stop, playing }
     },
 
     tasks() {
-      return '<div class="grid">' + panel('Results by task', 'Every listener does one set of each task. They see only "Task 1", "Task 2" and so on, each person in an order of their own.', taskTable(), true) + panel('Choose the tasks', 'Compare any two models. The same people can do all of the tasks.', planner(), true) + '</div>';
+      return '<div class="grid">' + panel('Results by task', 'Every listener does one set of each task. They see only "Task 1", "Task 2" and so on, each person in an order of their own.', taskTable(), true) + panel('Choose the tasks', 'Tick the pairs of models you want compared. Each tick is one task, and the same people can do all of them.', planner(), true) + '</div>';
     },
 
     listeners() {
@@ -286,11 +294,10 @@ function makeDashboard({ $, esc, tasks, taskOf, D, FAULTS, play, stop, playing }
     });
     $('view').addEventListener('click', e => { const a = e.target.dataset.all; if (a) { leaveOut(new Set(everybody.people.map(p => p.who)), a === 'out'); draw() } });
     $('view').addEventListener('click', e => {
-      const d = e.target.dataset, id = e.target.id, same = (t, a, b) => { const m = modelsIn(t); return m.length === 2 && m.includes(a) && m.includes(b) }, add = (a, b) => S.plan.some(t => same(t, a, b)) ? false : !!S.plan.push({ models: [a, b] });
+      const d = e.target.dataset, id = e.target.id;
       if (d.task) { S.task = d.task; S.view = 'overview'; draw(); $('open').scrollIntoView() }
-      else if (d.drop) { S.plan.splice(+d.drop, 1); S.note = ''; draw() }
-      else if (id === 'addTask') { const a = $('mA').value, b = $('mB').value; S.note = a === b ? 'Choose two different models.' : add(a, b) ? '' : 'That pair is a task already.'; draw(); $('mA').value = a; $('mB').value = b }
-      else if (id === 'addAll') { const l = [...$('mA').options].map(o => o.value); l.forEach((a, i) => l.slice(i + 1).forEach(b => add(a, b))); S.note = ''; draw() }
+      else if (d.pair) { tick(choices()[d.pair], e.target.checked); S.note = ''; draw(); $('view').querySelector(`[data-pair="${d.pair}"]`).focus({ preventScroll: true }) }
+      else if (id === 'tickAll' || id === 'tickNone') { for (const l of choices()) if (id === 'tickNone' || !S.plan.some(t => alike(t, l))) tick(l, id === 'tickAll'); S.note = ''; draw() }
       else if (id === 'undoPlan') { S.plan = null; S.note = ''; draw() }
       else if (id === 'makeTasks') makeTasks();
     });

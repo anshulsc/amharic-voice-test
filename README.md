@@ -47,7 +47,7 @@ transcripts made elsewhere. `models/` and `private/` are never committed.
 A task compares two models. One person can do any number of tasks, and sees "Task 1", "Task 2" and so on with their
 progress in each and in all. Everyone gets the tasks in an order of their own.
 
-- **In the dashboard:** open **Tasks**, pick two models, choose **Add task**, then **Download the new test** and drop the file
+- **In the dashboard:** open **Tasks**, tick the pairs of models to compare, then **Download the new test** and drop the file
   into `data/` on GitHub.
 - **Or in a terminal:** `uv run tools/build.py --task "Model A,Model B" --task "Model C,Model D"`
 
