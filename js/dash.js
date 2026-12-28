@@ -56,7 +56,7 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
     if (gaps) add('todo', `${gaps} of ${items.length} sentences have no counted answer yet. More sets will fill them.`);
     if (all.unknown) add('warn', `${many(all.unknown, 'clip')} missing from the answer key.`);
     const mark = { good: ['✓', 'Good'], todo: ['→', 'To do'], warn: ['!', 'Check'] };
-    return `<ul class="advice">${out.map(([l, t]) => `<li class="${l}"><b>${mark[l][0]} ${mark[l][1]}</b><span>${t}</span></li>`).join('')}</ul>`;
+    return `<ul class="advice">${out.map(([l, t]) => `<li class="${l}"><b>${mark[l][0]} ${mark[l][1]}</b><span>${t}</span></li>`).join('')}</ul><p><button id="invite">Copy an invitation to send</button></p>`;
   }
   // Sets started on each day, from the first to the latest, at most the last 30 days.
   function activity() {

@@ -69,9 +69,11 @@ function leave() {
 }
 const tell = (text, kind) => { $('hint').textContent = text; $('hint').className = kind };
 function go(n) {
-  const from = me.cur.at, begun = draft.heard[0] || draft.heard[1] || draft.p !== null; leave(); const ok = given() >= 0;
+  const from = me.cur.at, had = me.cur.ans.length, begun = draft.heard[0] || draft.heard[1] || draft.p !== null; leave(); const ok = given() >= 0;
   me.cur.at = n; keep(); pair(); save(); scrollTo(0, 0);
-  if (ok) tell(`✓ Pair ${from + 1} saved`, 'good'); else if (begun) tell(`Pair ${from + 1} is not finished`, 'warn');
+  const done = me.cur.ans.length, all = D.sets[me.cur.set].length;
+  if (ok && had < done && done === all >> 1) tell('✓ Saved. You are halfway', 'good'); else if (ok && had < done && all - done === 5) tell('✓ Saved. Only 5 to go', 'good');
+  else if (ok) tell(`✓ Pair ${from + 1} saved`, 'good'); else if (begun) tell(`Pair ${from + 1} is not finished`, 'warn');
 }
 function paintSide(s) { const el = $('two').children[s]; if (!el) return; el.classList.remove('on'); el.querySelector('.p').style.strokeDashoffset = draft.heard[s] ? 0 : 101; status(s, draft.heard[s] ? 'Heard. Tap to replay' : 'Tap to listen') }
 const lacks = () => !draft.heard[0] ? 0 : !draft.heard[1] ? 1 : null; // the side still to be heard to its end
@@ -279,8 +281,9 @@ async function hand(button, name, head, rows) {
   setTimeout(() => { button.textContent = label }, 2500);
 }
 $('view').addEventListener('click', async e => {
-  if (e.target.id !== 'buildKey') return;
-  try { await navigator.clipboard.writeText(buildKey); e.target.textContent = 'Copied' } catch { e.target.textContent = 'Copying was blocked' }
+  const text = { buildKey, invite: `Hello! Please help with a short Amharic listening test. You hear two voices read the same sentence and choose the one that sounds more natural. It takes about 12 minutes, and headphones are best.\n${location.origin}${location.pathname}` }[e.target.id];
+  if (!text) return;
+  try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied' } catch { e.target.textContent = 'Copying was blocked' }
 });
 $('csv').onclick = () => { const f = ['name', 'session', 'sentence', 'voice', 'cat', 'a', 'b', 'p', 'ms', 'ta', 'tb', 'na', 'nb']; hand($('csv'), 'answers.csv', f, dash.rows().map(x => f.map(k => x[k]))) };
 $('clipCsv').onclick = () => hand($('clipCsv'), 'audio-list.csv', ...dash.clipTable());
