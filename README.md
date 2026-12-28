@@ -41,6 +41,12 @@ Earlier answers are kept and still count. To test other sentences, add rows to `
 model needs its own folder name, such as `My model v2`. New models have no word error figures, because those come from
 transcripts made elsewhere. `models/` and `private/` are never committed.
 
+## Choose whose answers count
+
+In the dashboard, open **Listeners** and untick anyone you do not want, such as your own trial runs. They leave every result
+and export. Nothing is deleted. The choice is kept in the browser you made it in. Decide by who the person is, not by which
+model they preferred, or the result is no longer fair.
+
 ## Audio
 
 Clips sit in one folder under meaningless ids on purpose. This repository is public, so a folder or file named after a model

@@ -7,7 +7,13 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
   const CHOICE = ['A much better', 'A slightly better', 'No difference', 'B slightly better', 'B much better'];
   const VIEWS = { overview: 'Overview', listeners: 'Listeners', audio: 'Audio', clarity: 'Clarity', feedback: 'Feedback', about: 'About' };
   const S = { view: 'overview', who: '', use: null, voice: '', cat: '', sort: '', q: '' };
-  let docs, key, asr, R, G, models, mounted = false;
+  // Listeners the admin has unticked, such as their own trial runs. Kept in this browser. Their answers are never deleted.
+  const OUT = 'tts-dash-left-out';
+  let out = new Set(); try { out = new Set(JSON.parse(localStorage.getItem(OUT) || '[]')) } catch {}
+  const leaveOut = (list, on) => { for (const w of list) on ? out.add(w) : out.delete(w); try { localStorage.setItem(OUT, JSON.stringify([...out])) } catch {} };
+  const whoIs = (d, s) => `${d.id}|${(s.name || '').trim().toLowerCase()}`; // as in stats.js
+  const gone = () => new Set(everybody.people.map(p => p.who).filter(w => out.has(w))).size;
+  let docs, chosen, everybody, key, asr, R, G, models, mounted = false;
 
   // A model keeps its colour in every view, whatever is filtered or ranked.
   const hue = m => `--c:var(--m${Object.keys(key.names).indexOf(m) % 6})`, label = m => esc(key.names[m] || m);
@@ -44,7 +50,7 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
   }
   // What the person running the test should know or do next. Always about the whole group, whatever is filtered.
   function advice() {
-    const all = analyse(docs, key, { reps: 0 }), u = all.used, out = [], add = (level, text) => out.push([level, text]), need = MIN_LISTENERS - all.listeners;
+    const all = analyse(chosen, key, { reps: 0 }), u = all.used, list = [], add = (level, text) => list.push([level, text]), need = MIN_LISTENERS - all.listeners;
     if (need > 0) add('todo', `Invite ${many(need, 'more listener')} who are native or fluent. A verdict needs ${MIN_LISTENERS}.`);
     else add('good', `${many(all.listeners, 'listener')} counted, enough for a verdict.`);
     if (u.open) add('todo', `${many(u.open, 'set')} stopped before the first hidden check, so ${u.open === 1 ? 'it does' : 'they do'} not count yet. Ask ${u.open === 1 ? 'that listener' : 'those listeners'} to carry on.`);
@@ -56,7 +62,7 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
     if (gaps) add('todo', `${gaps} of ${items.length} sentences have no counted answer yet. More sets will fill them.`);
     if (all.unknown) add('warn', `${many(all.unknown, 'clip')} missing from the answer key.`);
     const mark = { good: ['✓', 'Good'], todo: ['→', 'To do'], warn: ['!', 'Check'] };
-    return `<ul class="advice">${out.map(([l, t]) => `<li class="${l}"><b>${mark[l][0]} ${mark[l][1]}</b><span>${t}</span></li>`).join('')}</ul><p><button id="invite">Copy an invitation to send</button></p>`;
+    return `<ul class="advice">${list.map(([l, t]) => `<li class="${l}"><b>${mark[l][0]} ${mark[l][1]}</b><span>${t}</span></li>`).join('')}</ul><p><button id="invite">Copy an invitation to send</button></p>`;
   }
   // Sets started on each day, from the first to the latest, at most the last 30 days.
   function activity() {
@@ -78,24 +84,24 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
 
   const V = {
     overview() {
-      if (!R.rows.length) return G.people.length ? figures(R.rows, R.all) + `<div class="grid">${panel('What to do next', '', advice(), true)}</div>` + empty('No comparisons match these filters.') : empty( 'No answers yet. Share the page with Amharic speakers and they will appear here.');
-      const chosen = R.rows.map(r => { const c = key.current[r.sentence], x = asr.clips[c?.[r.a]], y = asr.clips[c?.[r.b]]; return x && y && r.p ? Math.sign(x.w[0] - y.w[0]) * Math.sign(r.p) : 0 }).filter(Boolean), clear = chosen.filter(x => x > 0).length;
+      if (!R.rows.length) return everybody.people.length ? figures(R.rows, R.all) + `<div class="grid">${panel('What to do next', '', advice(), true)}</div>` + empty('No comparisons match these filters.') : empty( 'No answers yet. Share the page with Amharic speakers and they will appear here.');
+      const clearer = R.rows.map(r => { const c = key.current[r.sentence], x = asr.clips[c?.[r.a]], y = asr.clips[c?.[r.b]]; return x && y && r.p ? Math.sign(x.w[0] - y.w[0]) * Math.sign(r.p) : 0 }).filter(Boolean), clear = clearer.filter(x => x > 0).length;
       return figures(R.rows, R.all) + `<div class="grid">` +
         panel('How often each model is preferred', `Chance of being chosen over another model. The dashed line is an even match.${R.enough ? ' The band is the 95% interval.' : ''}`, R.ranking.map(x => `<div class="rank"><b>${dot(x.id)}${label(x.id)}</b><output>${pct(x.share)}</output><div class="track" ${tip(`${key.names[x.id]}: ${pct(x.share)}${x.ci ? `, 95% interval ${pct(x.ci[0])} to ${pct(x.ci[1])}` : ''}`)}>${x.ci ? `<i style="${hue(x.id)};left:${100 * x.ci[0]}%;width:${100 * (x.ci[1] - x.ci[0])}%"></i>` : ''}<u style="${hue(x.id)};left:${100 * x.share}%"></u></div></div>`).join('')) +
         panel('How strong the preference is', 'Every answer, from one end of the scale to the other.', R.pairs.map(split5).join('')) +
         (S.who ? '' : panel('What to do next', '', advice(), true)) +
         panel('Where each model wins', 'Share of comparisons won, with ties as half. The number on the right is how many answers each row has. Rows with few answers can swing a lot.', legend() + shareRows(groupsOf(R.rows)) + asTable(['', ...models.map(m => key.names[m]), 'Answers'], groupsOf(R.rows).map(([n, l]) => { const t = tally(l); return [n, ...models.map(m => t[m].n ? pct(t[m].w / t[m].n) : ''), l.length] })), true) +
-        (chosen.length ? panel('Do clearer clips win?', '', `<p class="big">${pct(clear / chosen.length)}</p><p>of the time, listeners preferred the clip with fewer word errors, in the ${many(chosen.length, 'comparison')} where the two clips differed. Near 50% would mean that word errors say little about what people prefer.</p>`, true) : '') +
+        (clearer.length ? panel('Do clearer clips win?', '', `<p class="big">${pct(clear / clearer.length)}</p><p>of the time, listeners preferred the clip with fewer word errors, in the ${many(clearer.length, 'comparison')} where the two clips differed. Near 50% would mean that word errors say little about what people prefer.</p>`, true) : '') +
         panel('Head to head', '', table(['Pair', 'First preferred', '95% interval, widened', 'Answers', 'Verdict'], R.pairs.map(p => [`${p.x} over ${p.y}`, pct(p.p), p.ci ? `${pct(p.ci[0])} to ${pct(p.ci[1])}` : `Needs ${MIN_LISTENERS} listeners`, p.n, p.clear ? 'Better' : 'Not settled'])), true) + '</div>';
     },
 
     listeners() {
       if (S.who) return person();
-      const by = Object.groupBy(G.people, p => p.who);
-      if (!G.people.length) return empty('Nobody has started yet.');
-      return `<div class="grid">` + panel('Sets started each day', '', activity(), true) + panel('Everyone who has listened', 'Choose a name to see that person alone. Bars show what each person preferred, whether or not their answers count.', legend() + `<div class="ppl">${Object.entries(by).map(([who, sets]) => {
-        const all = G.all.filter(a => a.listener === who), rows = all.filter(a => a.type === 'pair'), rep = all.filter(a => a.type === 'repeat'), checks = sets.reduce((n, s) => n + s.checks, 0), t = med(rows.map(r => r.ms).filter(Boolean));
-        return `<div class="prow"><div><button class="text name" data-who="${esc(who)}">${esc(sets[0].name || 'No name')}</button><small>${esc(cap(sets[0].level))}, ${esc(sets[0].gear || 'device not given')}</small></div><div>${sets.map(s => `<div class="prog" ${tip(`${s.answers} of ${setSize()} pairs${s.done ? ', finished' : ''}`)}>${meter(s.answers, setSize(), `${s.answers} of ${setSize()} pairs`)}<small>${s.answers}/${setSize()}</small></div>`).join('')}</div><div>${share(rows)}</div><small>${t ? `${Math.round(t / 1000)} s a pair<br>` : ''}${checks ? `${sets.every(s => s.passed) ? 'Passed' : 'Failed one of'} ${many(checks, 'hidden check')}` : 'No hidden check yet'}${rep.length ? `, repeats ${rep.filter(a => a.same).length} of ${rep.length}` : ''}</small><span class="state ${sets.some(s => s.why === 'kept') ? 'yes' : ''}">${[...new Set(sets.map(s => WHY[s.why]))].join(', ')}</span></div>` }).join('')}</div>`, true) + '</div>';
+      const by = Object.groupBy(everybody.people, p => p.who), n = Object.keys(by).length, off = gone();
+      if (!n) return empty('Nobody has started yet.');
+      return `<div class="grid">` + panel('Everyone who has listened', 'Untick anyone whose answers you do not want, such as your own trial runs. They leave every result and export, but nothing is deleted and you can tick them again. Choose a name to see that person alone.', `<p class="row pick"><b>${n - off} of ${n} included</b><button data-all="in" ${off ? '' : 'disabled'}>Include everyone</button><button data-all="out" ${off === n ? 'disabled' : ''}>Untick everyone</button></p>` + legend() + `<div class="ppl">${Object.entries(by).map(([who, sets]) => {
+        const all = everybody.all.filter(a => a.listener === who), rows = all.filter(a => a.type === 'pair'), rep = all.filter(a => a.type === 'repeat'), checks = sets.reduce((n, s) => n + s.checks, 0), t = med(rows.map(r => r.ms).filter(Boolean));
+        return `<div class="prow ${out.has(who) ? 'off' : ''}"><input type="checkbox" data-in="${esc(who)}" ${out.has(who) ? '' : 'checked'} aria-label="Include ${esc(sets[0].name || 'No name')} in the results"><div><button class="text name" data-who="${esc(who)}">${esc(sets[0].name || 'No name')}</button><small>${esc(cap(sets[0].level))}, ${esc(sets[0].gear || 'device not given')}</small></div><div>${sets.map(s => `<div class="prog" ${tip(`${s.answers} of ${setSize()} pairs${s.done ? ', finished' : ''}`)}>${meter(s.answers, setSize(), `${s.answers} of ${setSize()} pairs`)}<small>${s.answers}/${setSize()}</small></div>`).join('')}</div><div>${share(rows)}</div><small>${t ? `${Math.round(t / 1000)} s a pair<br>` : ''}${checks ? `${sets.every(s => s.passed) ? 'Passed' : 'Failed one of'} ${many(checks, 'hidden check')}` : 'No hidden check yet'}${rep.length ? `, repeats ${rep.filter(a => a.same).length} of ${rep.length}` : ''}</small><span class="state ${!out.has(who) && sets.some(s => s.why === 'kept') ? 'yes' : ''}">${out.has(who) ? 'Left out by you' : [...new Set(sets.map(s => WHY[s.why]))].join(', ')}</span></div>` }).join('')}</div>`, true) + panel('Sets started each day', '', activity(), true) + '</div>';
     },
 
     clarity() {
@@ -122,7 +128,7 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
 
     about() {
       const u = G.used;
-      return `<div class="grid">` + panel('Which answers count', '', `<p>${many(G.people.length, 'set')} started, ${u.finished} finished. ${u.kept} counted, ${u.open} not at a hidden check yet, ${u.failed} failed a hidden check, ${u.notFluent} from listeners who are not fluent, ${u.after} started after the models were known.${G.unknown ? ` ${G.unknown} clips are missing from the answer key.` : ''}</p>
+      return `<div class="grid">` + panel('Which answers count', '', `<p>${many(G.people.length, 'set')} started, ${u.finished} finished. ${u.kept} counted, ${u.open} not at a hidden check yet, ${u.failed} failed a hidden check, ${u.notFluent} from listeners who are not fluent, ${u.after} started after the models were known.${gone() ? ` ${many(gone(), 'listener')} left out by you, not included in these numbers.` : ''}${G.unknown ? ` ${G.unknown} clips are missing from the answer key.` : ''}</p>
         <p>Answers count if the listener is native or fluent and preferred the clean clip in every hidden check so far, where one clip is deliberately broken. Each set has two, and one must have been reached. A set stopped early counts on the same terms (added on 27 December 2026, when one answer had come in). Two pairs in a full set come back with sides swapped, and are not counted twice.</p>`) +
         panel('How the numbers are made', '', `<p>The ranking is a Bradley-Terry model with ties as half a win. Intervals resample whole listeners and need at least ${MIN_LISTENERS}. One model is called better only when its interval, widened for the number of pairs, stays above 50%.</p><p>For word errors, digits are written out as words on both sides, punctuation is dropped and letters that sound the same share one spelling. Those intervals resample sentences.</p>`) +
         panel('Add a model', '', `<p>On your computer, in this project's folder:</p><ol class="steps"><li><code>uv run tools/build.py --list</code> writes the sentences to synthesise and the file names to use.</li><li>Put the clips in <code>models/Model name/</code>, one folder for each model.</li><li><code>uv run tools/build.py</code> makes the new sets. The first time, it asks for the build key.</li><li>Commit and push.</li></ol><p>Answers so far are kept. The build key opens the answer key, so do not share it.</p><p><button id="buildKey">Copy build key</button></p>`, true) +
@@ -166,11 +172,13 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
 
   function compute() {
     const only = r => (!S.voice || r.voice === S.voice) && (!S.cat || r.cat === S.cat);
-    G = analyse(docs, key, { only });
+    chosen = docs.map(d => ({ ...d, sessions: Object.fromEntries(Object.entries(d.sessions || {}).filter(([, s]) => !out.has(whoIs(d, s)))) }));
+    everybody = analyse(docs, key, { only, reps: 0 }); // for the list of listeners, unticked ones included
+    G = analyse(chosen, key, { only });
     // Until something counts, open on everything rather than on an empty page.
     if (S.use === null) S.use = !G.rows.length && G.all.length ? 'all' : '';
-    const everyone = analyse(docs, key, { only, everything: true });
-    if (S.who && !everyone.people.some(p => p.who === S.who)) S.who = '';
+    const everyone = analyse(chosen, key, { only, everything: true });
+    if (S.who && !everybody.people.some(p => p.who === S.who)) S.who = '';
     R = S.who ? analyse(docs, key, { only, everything: true, who: S.who }) : S.use ? everyone : G;
     models = [...new Set([...Object.keys(key.names).filter(m => Object.values(key.current).some(c => c[m])), ...R.rows.flatMap(r => [r.a, r.b])])];
   }
@@ -179,16 +187,17 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
     if (S.who) {
       const s = p[0], t = tally(R.rows), top = models.reduce((x, m) => t[m].w > t[x].w ? m : x), even = models.every(m => t[m].w === t[top].w);
       $('verdict').textContent = s.name || 'No name';
-      return $('basis').textContent = `${cap(s.level)}, ${s.gear || 'device not given'}. ${many(p.reduce((n, x) => n + x.answers, 0), 'answer')} in ${many(p.length, 'set')}. ${R.rows.length ? even ? 'No preference so far.' : `Prefers ${key.names[top]}, ${+t[top].w.toFixed(1)} of ${t[top].n}.` : 'No comparisons match these filters.'} In the group result: ${[...new Set(p.map(x => WHY[x.why]))].join(', ').toLowerCase()}.`;
+      return $('basis').textContent = `${cap(s.level)}, ${s.gear || 'device not given'}. ${many(p.reduce((n, x) => n + x.answers, 0), 'answer')} in ${many(p.length, 'set')}. ${R.rows.length ? even ? 'No preference so far.' : `Prefers ${key.names[top]}, ${+t[top].w.toFixed(1)} of ${t[top].n}.` : 'No comparisons match these filters.'} In the group result: ${out.has(S.who) ? 'left out by you' : [...new Set(p.map(x => WHY[x.why]))].join(', ').toLowerCase()}.`;
     }
     const part = [S.voice && `${S.voice} voice`, S.cat && `${S.cat} sentences`].filter(Boolean).join(', ');
-    $('verdict').textContent = !r.length ? (p.length ? 'No answers to show' : 'No answers yet') : S.use ? (r[0].share > .505 ? `Early look: ${r[0].name} is ahead` : 'Early look: an even match') : !R.enough ? `${r[0].name} is ahead, but it is too early to say` : R.best ? `${r[0].name} sounds the most natural` : 'No single winner yet';
-    $('basis').textContent = (S.use && r.length ? 'Includes answers that have not passed the checks, so do not report this. ' : '') + (part ? `Showing ${part} only.` : r.length && !S.use && !R.enough ? `Intervals and a verdict appear at ${MIN_LISTENERS} listeners.` : '');
+    $('verdict').textContent = !r.length ? (everybody.people.length ? 'No answers to show' : 'No answers yet') : S.use ? (r[0].share > .505 ? `Early look: ${r[0].name} is ahead` : 'Early look: an even match') : !R.enough ? `${r[0].name} is ahead, but it is too early to say` : R.best ? `${r[0].name} sounds the most natural` : 'No single winner yet';
+    const off = gone();
+    $('basis').textContent = (off ? `${many(off, 'listener')} left out by you. ` : '') + (S.use && r.length ? 'Includes answers that have not passed the checks, so do not report this. ' : '') + (part ? `Showing ${part} only.` : r.length && !S.use && !R.enough ? `Intervals and a verdict appear at ${MIN_LISTENERS} listeners.` : '');
   }
   function draw() {
     stop(); compute(); heading();
     const opt = (id, list, v) => $(id).innerHTML = list.map(([a, b]) => `<option value="${esc(a)}" ${a === v ? 'selected' : ''}>${esc(b)}</option>`).join('');
-    opt('fWho', [['', 'Everyone'], ...[...new Map(G.people.map(p => [p.who, p.name || 'No name']))]], S.who);
+    opt('fWho', [['', 'Everyone'], ...[...new Map(everybody.people.map(p => [p.who, (p.name || 'No name') + (out.has(p.who) ? ' (left out)' : '')]))]], S.who);
     opt('fUse', [['', 'Counted answers'], ['all', 'All answers']], S.who ? 'all' : S.use); $('fUse').disabled = !!S.who;
     opt('fVoice', [['', 'Both voices'], ['female', 'Female voice'], ['male', 'Male voice']], S.voice);
     opt('fKind', [['', 'All kinds'], ...[...new Set(Object.keys(key.current).map(i => key.cats[i]))].map(k => [k, cap(k)])], S.cat);
@@ -209,6 +218,12 @@ function makeDashboard({ $, esc, D, FAULTS, play, stop, playing }) {
     });
     $('view').addEventListener('input', e => { if (e.target.id === 'sQ') { S.q = e.target.value; stop(); $('clips').innerHTML = clipList() } });
     $('view').addEventListener('change', e => { if (e.target.id === 'sSort') { S.sort = e.target.value; stop(); $('clips').innerHTML = clipList() } });
+    $('view').addEventListener('change', e => {
+      const w = e.target.dataset.in; if (w === undefined) return;
+      leaveOut([w], !e.target.checked); draw();
+      [...$('view').querySelectorAll('[data-in]')].find(x => x.dataset.in === w)?.focus({ preventScroll: true });
+    });
+    $('view').addEventListener('click', e => { const a = e.target.dataset.all; if (a) { leaveOut(new Set(everybody.people.map(p => p.who)), a === 'out'); draw() } });
     // One tooltip for every mark: pointer, keyboard focus and tap.
     const box = $('tip'), place = t => { const r = t.getBoundingClientRect(); box.textContent = t.dataset.tip; box.hidden = false; const w = box.offsetWidth, h = box.offsetHeight; box.style.left = Math.max(8, Math.min(innerWidth - w - 8, r.left + r.width / 2 - w / 2)) + 'px'; box.style.top = (r.top > h + 14 ? r.top - h - 8 : r.bottom + 8) + 'px' };
     for (const ev of ['pointerover', 'focusin']) $('view').addEventListener(ev, e => { const t = e.target.closest?.('[data-tip]'); t ? place(t) : box.hidden = true });
