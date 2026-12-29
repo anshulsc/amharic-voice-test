@@ -1,11 +1,10 @@
-# Voice blind test
+# Voice Listening Test
 
-A listening test. You hear two voices read the same sentence, in Amharic or Afaan Oromo, and say which sounds more natural.
+A blind listening test for Amharic and Afaan Oromo speech. Listeners enter a unique username, complete **Part 1 (1–5 single-voice naturalness ratings)**, and then complete **Part 2+ (A vs. B pairwise comparisons)**.
 
 **Take the test: [Amharic](https://anshulsc.github.io/amharic-voice-test/?lang=am) or [Afaan Oromo](https://anshulsc.github.io/amharic-voice-test/?lang=om)**
 
-Which model made each clip is hidden until the test is over, and `data/box.json` holds it encrypted. Answers are saved in
-Firebase, in Frankfurt. Only the person running the test can read them.
+Which system made each clip is hidden until the test is over; `data/box.json` and `data/kits.json` hold the answer keys encrypted. Answers are saved automatically in Firebase (Frankfurt), and the sealed dashboard (`#admin`) exports **Answers (CSV)**, **Results (CSV)**, and **MOS (CSV)** with live correlation metrics.
 
 ## What is where
 

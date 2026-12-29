@@ -20,6 +20,7 @@ function analyse(docs, key, { everything = false, only = () => true, who: just =
   const used = { open: 0, finished: 0, failed: 0, notFluent: 0, after: 0, kept: 0, repeatSame: 0, repeats: 0 };
   const rows = [], listeners = new Map(), unknown = new Set(), people = [], all = [];
   for (const doc of docs) for (const [sid, s] of Object.entries(doc.sessions || {})) {
+    if (s?.type === 'mos') continue;
     // Several people may share one account or device, so a listener is an account plus a name.
     const who = `${doc.id}|${(s.name || '').trim().toLowerCase()}`;
     if (just && who !== just) continue;
@@ -38,7 +39,7 @@ function analyse(docs, key, { everything = false, only = () => true, who: just =
       seen.set(id, t.p);
       if (only(row)) mine.push(row);
     }
-    const why = s.after ? 'after' : !passed ? 'failed' : !['native', 'fluent'].includes(s.level) ? 'notFluent' : !checks ? 'open' : 'kept';
+    const why = s.after ? 'after' : !passed ? 'failed' : s.level && !['native', 'fluent'].includes(s.level) ? 'notFluent' : !checks ? 'open' : 'kept';
     people.push({ who, session: sid, set: s.set, name: s.name || '', level: s.level, gear: s.gear, started: s.started, done: !!s.done, answers: s.ans.length, passed, checks, again, same, why });
     if (s.done) used.finished++;
     used.repeats += again; used.repeatSame += same;
@@ -160,4 +161,97 @@ function paper(rows, x, y, rand = Math.random) {
   }
   return { n, listeners: m, win, tie: n - k, lose, share: n ? (win + (n - k) / 2) / n : null, favour: each.filter(e => e > 0).length, p, binomial, alpha };
 }
-if (typeof module !== 'undefined') module.exports = { analyse, paper, wordErrors, tQuantile, MIN_LISTENERS };
+
+// 1-5 MOS naturalness ratings and correlation with UTMOS22 vs. Native-SQUIM.
+function pearson(xs, ys) {
+  const n = xs.length; if (n < 3) return null;
+  const mx = xs.reduce((a, b) => a + b, 0) / n, my = ys.reduce((a, b) => a + b, 0) / n;
+  let num = 0, dx = 0, dy = 0;
+  for (let i = 0; i < n; i++) { const a = xs[i] - mx, b = ys[i] - my; num += a * b; dx += a * a; dy += b * b; }
+  return dx > 0 && dy > 0 ? num / Math.sqrt(dx * dy) : null;
+}
+function ranks(arr) {
+  const idx = arr.map((v, i) => [v, i]).sort((a, b) => a[0] - b[0]), out = new Float64Array(arr.length);
+  for (let i = 0; i < idx.length;) {
+    let j = i; while (j + 1 < idx.length && idx[j + 1][0] === idx[i][0]) j++;
+    const r = (i + j) / 2 + 1; for (let k = i; k <= j; k++) out[idx[k][1]] = r; i = j + 1;
+  }
+  return [...out];
+}
+function spearman(xs, ys) { return xs.length < 3 ? null : pearson(ranks(xs), ranks(ys)); }
+
+function analyseMos(docs, key, { everything = false, who: just = null, reps = 1000, rand = Math.random } = {}) {
+  const meta = key?.mos || {};
+  const rows = [], people = [];
+  for (const doc of docs) for (const [sid, s] of Object.entries(doc.sessions || {})) {
+    if (s?.type !== 'mos' || !Array.isArray(s.ans)) continue;
+    const who = `${doc.id}|${(s.name || '').trim().toLowerCase()}`;
+    if (just && who !== just) continue;
+    const keep = everything || !s.after;
+    people.push({ who, session: sid, name: s.name || '', lang: s.lang || 'am', started: s.started || '', done: !!s.done, answers: s.ans.length, after: !!s.after });
+    if (!keep) continue;
+    const seen = new Set();
+    for (const t of s.ans) {
+      if (!t || typeof t.c !== 'string' || ![1, 2, 3, 4, 5].includes(t.r) || seen.has(t.c)) continue;
+      seen.add(t.c);
+      const m = meta[t.c]; if (!m) continue;
+      rows.push({
+        listener: who, name: s.name || '', session: sid, started: s.started || '', done: !!s.done,
+        lang: m.lang || s.lang || 'am', clip: t.c, system: m.system, system_name: m.system_name || m.system,
+        source_id: m.source_id || '', r: t.r, utmos22: m.utmos22, squim: m.squim,
+        plays: t.plays || null, ms: t.ms || null,
+      });
+    }
+  }
+  const byLang = {};
+  const allLangs = [...new Set([...Object.values(meta).map(m => m.lang), ...rows.map(r => r.lang)])].filter(Boolean);
+  for (const lang of allLangs) {
+    const lrows = rows.filter(r => r.lang === lang);
+    const lwho = [...new Set(lrows.map(r => r.listener))];
+    const bySys = Object.groupBy(lrows, r => r.system);
+    const systems = Object.entries(bySys).map(([sys, srows]) => {
+      const mean = srows.reduce((a, r) => a + r.r, 0) / srows.length;
+      const byPerson = Object.values(Object.groupBy(srows, r => r.listener));
+      let ci = null;
+      if (byPerson.length >= 3 && reps > 0) {
+        const bs = [];
+        for (let k = 0; k < reps; k++) {
+          let sum = 0, cnt = 0;
+          for (let m = 0; m < byPerson.length; m++) {
+            for (const r of byPerson[Math.floor(rand() * byPerson.length)]) { sum += r.r; cnt++; }
+          }
+          if (cnt) bs.push(sum / cnt);
+        }
+        bs.sort((a, b) => a - b);
+        ci = [bs[Math.floor(.025 * bs.length)], bs[Math.floor(.975 * bs.length)]];
+      }
+      const uclips = [...new Map(srows.map(r => [r.clip, r])).values()];
+      const ut = uclips.map(r => r.utmos22).filter(v => typeof v === 'number');
+      const sq = uclips.map(r => r.squim).filter(v => typeof v === 'number');
+      return {
+        id: sys, name: srows[0].system_name, mean, ci, n: srows.length, listeners: byPerson.length, clips: uclips.length,
+        utmos22: ut.length ? ut.reduce((a, b) => a + b, 0) / ut.length : null,
+        squim: sq.length ? sq.reduce((a, b) => a + b, 0) / sq.length : null,
+      };
+    }).sort((a, b) => b.mean - a.mean);
+    const clips = Object.entries(Object.groupBy(lrows, r => r.clip)).map(([clip, crows]) => ({
+      clip, system: crows[0].system, name: crows[0].system_name, n: crows.length,
+      human_mos: crows.reduce((a, r) => a + r.r, 0) / crows.length,
+      utmos22: crows[0].utmos22, squim: crows[0].squim,
+    }));
+    const validU = clips.filter(c => typeof c.utmos22 === 'number');
+    const validS = clips.filter(c => typeof c.squim === 'number');
+    byLang[lang] = {
+      lang, listeners: lwho.length, ratings: lrows.length, systems, clips,
+      corr: {
+        utmos_pearson: pearson(validU.map(c => c.human_mos), validU.map(c => c.utmos22)),
+        utmos_spearman: spearman(validU.map(c => c.human_mos), validU.map(c => c.utmos22)),
+        squim_pearson: pearson(validS.map(c => c.human_mos), validS.map(c => c.squim)),
+        squim_spearman: spearman(validS.map(c => c.human_mos), validS.map(c => c.squim)),
+        n_clips: clips.length,
+      },
+    };
+  }
+  return { rows, people, byLang };
+}
+if (typeof module !== 'undefined') module.exports = { analyse, analyseMos, paper, wordErrors, tQuantile, MIN_LISTENERS };

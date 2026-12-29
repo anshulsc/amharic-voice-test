@@ -28,6 +28,8 @@ def unpack(folder):
 def check():
     trials = json.loads((ROOT / 'data/trials.json').read_text())
     used = {clip for s in trials['sets'] for t in s for clip in t[1:]}
+    mos_clips = {it['clip'] for items in trials.get('mos', {}).values() for it in items}
+    used |= mos_clips
     have = {f.stem: f for f in AUDIO.glob('*.mp3')}
     bad = [f'missing: {c}.mp3' for c in sorted(used - have.keys())]
     bad += [f'name is not an opaque id: {f.name}' for f in AUDIO.iterdir() if not re.fullmatch(r'[0-9a-f]{12}\.mp3', f.name)]
@@ -40,7 +42,7 @@ def check():
             bad.append(f'{f.name} is not an MP3')
     if bad:
         sys.exit('\n'.join(bad))
-    print(f'OK: {len(have)} clips, {len(used)} used in {len(trials["sets"])} sets of {len(trials["sets"][0])} pairs')
+    print(f'OK: {len(have)} clips ({len(mos_clips)} MOS), {len(used)} used in {len(trials["sets"])} sets of {len(trials["sets"][0])} pairs')
 
 
 args = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)

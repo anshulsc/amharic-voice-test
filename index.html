@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Voice listening test</title>
-<meta name="claude:search" content="A blind A/B listening test for Amharic and Afaan Oromo text-to-speech. A listener hears two unlabelled voices read the same sentence, says which sounds more natural and can leave feedback on each. English translations sit under the sentences. A name field lets several people share a device. Editors get a password-locked dashboard with charts for the whole group or one listener, a playable audio library, word errors, transcripts and feedback.">
+<title>Voice Listening Test</title>
+<meta name="claude:search" content="A blind listening test for Amharic and Afaan Oromo speech. Listeners enter a unique username, rate single voices from 1 to 5, and compare A vs B voice pairs for naturalness. Answers save automatically to Firebase. Editors get a password-locked dashboard with charts, MOS correlation and CSV exports.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&family=Noto+Serif+Ethiopic:wght@400;500&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -10,37 +10,49 @@
 <div id="banner" role="status" hidden></div>
 <main>
 <section id="intro">
-  <h1>Which voice sounds more natural?</h1>
-  <ol id="how"><li><b>Listen</b><span>Two computer voices, A and B, read <span id="sameLang">the same sentence</span>.</span></li><li><b>Choose</b><span>Pick the one that sounds more like a real person speaking.</span></li><li><b>Go on</b><span>Press Next. Your answers save by themselves.</span></li></ol>
-  <p class="mut">Judge how natural the speech is, not whether you like the voice. There are <span id="size">a few short tasks</span>. You can stop and come back on this device.</p>
+  <h1 id="introTitle">Voice Listening Test</h1>
+  <p class="native-sub" id="introNative"></p>
+  <ol id="how">
+    <li><b>Listen</b><span>Use headphones in a quiet room and play each short clip to the end.</span></li>
+    <li><b>Rate naturalness</b><span>First rate single voices (1–5, ~1 min), then compare A vs. B pairs and pick the one that sounds more like a real person.</span></li>
+    <li><b>Auto-saved</b><span>Every answer saves automatically online. You can pause and return anytime using your same username.</span></li>
+  </ol>
+  <p class="mut">Judge how natural and clear <span id="sameLang">the voice</span> sounds, not whether you like the speaker's tone. <span id="size"></span> Nothing is recorded from your microphone.</p>
   <div class="ask">
-    <fieldset id="f_lang" hidden><legend>The language you speak</legend><div class="pills" id="langs"></div></fieldset>
-    <div id="who"><label for="name">Your name</label><input type="text" id="name" maxlength="60" autocomplete="name"></div>
-    <fieldset id="f_level"><legend id="levelQ">Your Amharic</legend><div class="pills">
-      <label><input type="radio" name="level" id="lv1" value="native">Native speaker</label>
-      <label><input type="radio" name="level" id="lv2" value="fluent">Fluent, not native</label>
-      <label><input type="radio" name="level" id="lv3" value="some">Some or none</label></div></fieldset>
-    <fieldset id="f_gear"><legend>Listening on <span class="mut">(headphones in a quiet room are best)</span></legend><div class="pills">
-      <label><input type="radio" name="gear" id="g1" value="headphones">Headphones or earbuds</label>
-      <label><input type="radio" name="gear" id="g2" value="speakers">Computer speakers</label>
-      <label><input type="radio" name="gear" id="g3" value="phone">Phone speaker</label></div></fieldset>
+    <fieldset id="f_lang" hidden><legend>Choose your language</legend><div class="pills" id="langs"></div></fieldset>
+    <div id="who">
+      <label for="name" id="nameLabel">Choose a unique username</label>
+      <input type="text" id="name" maxlength="60" placeholder="e.g. dawit94 or selam_aa" autocomplete="off" autocapitalize="none" spellcheck="false">
+      <p class="mut small" id="nameHint" style="margin:6px 0 0">Pick a unique name (at least 2 characters) so your answers stay separate and you can resume later.</p>
+    </div>
   </div>
-  <div class="row"><button class="go" id="start" disabled>Start</button><button id="vol">Test my sound</button><span class="mut small" id="need" role="status">Answer everything above to start.</span></div>
+  <div class="row"><button class="go" id="start" disabled>Start Listening →</button><button id="vol">Test my sound</button><span class="mut small" id="need" role="status">Enter a unique username to start.</span></div>
 </section>
 
 <section id="hub" hidden>
-  <h1 id="hubTitle">Your tasks</h1>
-  <p class="mut">Each task compares two voices, in the same way. Do them one after the other or on different days. Your place is kept on this device.</p>
+  <h1 id="hubTitle">Your test parts</h1>
+  <p class="mut" id="hubGuide">Complete each part below at your own pace. Every answer saves automatically online, so you can pause and come back anytime with your same username.</p>
   <div class="tasklist"></div>
-  <p class="row"><button id="hubOther">Next person</button></p>
+  <p class="row"><button id="hubOther">Switch username</button></p>
+</section>
+
+<section id="mos" hidden>
+  <div id="mtop"><span id="mpos"></span><span id="msaved" role="status"></span><button class="text" id="mquit">Stop for now</button></div>
+  <div id="mbar"><span><i></i></span></div>
+  <p class="part-guide" id="mguide">Listen to the clip, then rate how natural and human-like it sounds from 1 to 5.</p>
+  <div id="msay"><p id="mline" lang="am"></p></div>
+  <div id="one"></div>
+  <fieldset id="mscale"><legend id="mq">How natural and human-like does this voice sound?</legend><p class="q-native" id="mqNative"></p><div id="mopts"></div></fieldset>
+  <div class="foot"><button class="text" id="mprev">Back</button><p id="mhint" role="status"></p><button class="go" id="mnext">Listen first</button></div>
 </section>
 
 <section id="test" hidden>
   <div id="top"><span id="pos"></span><span id="saved" role="status"></span><button class="text" id="openMap">All pairs</button><button class="text" id="quit">Stop for now</button></div>
   <div id="bar"></div><p id="overall" class="small mut" hidden></p>
+  <p class="part-guide" id="tguide">Listen to both voices (A and B), then choose which one sounds more natural and human-like.</p>
   <div id="say"><p id="line" lang="am"></p><p id="en"></p></div>
   <div id="two"></div>
-  <fieldset id="scale"><legend id="q">Which one sounds more natural?</legend><div id="opts"></div></fieldset>
+  <fieldset id="scale"><legend id="q">Which voice sounds more natural?</legend><p class="q-native" id="qNative"></p><div id="opts"></div></fieldset>
   <details id="fb"><summary>Add a comment on A or B (optional)</summary><div id="notes"></div></details>
   <div class="foot"><button class="text" id="prev">Back</button><p id="hint" role="status"></p><button class="go" id="next">Next pair</button></div>
   <dialog id="map" aria-labelledby="mapSum"><div class="maphead"><h2 id="mapSum"></h2><button id="closeMap">Close</button></div><p class="mut small">Filled pairs are done. You can go back and change any of them.</p><div id="cells"></div></dialog>
@@ -57,21 +69,21 @@
   <p id="doneMsg" class="big-p"></p>
   <div id="codeBox" hidden><textarea id="code" readonly aria-label="Your answer code"></textarea><p><button class="go" id="copy">Copy my answers</button></p></div>
   <div class="tasklist"></div>
-  <p class="row"><button class="go" id="resume" hidden>Carry on</button><button id="more">Do another set</button><button id="other">Next person</button><button id="see" hidden>See results</button></p>
+  <p class="row"><button class="go" id="nextPart" hidden>Continue to next part →</button><button class="go" id="resume" hidden>Carry on</button><button id="more">Do another set</button><button id="other">Switch username</button><button id="see" hidden>See results</button></p>
 </section>
 
 <section id="results" hidden>
   <div id="gate"><h1>The dashboard is sealed</h1>
     <p>Opening it shows which model is behind each clip. Do your own listening first: sets you start after this are marked and left out of the ranking.</p>
     <form id="lock"><div id="userBox" hidden><label for="user" id="userLabel">Username</label><input type="text" id="user" maxlength="30" pattern="[A-Za-z0-9._\-]{3,30}" title="3 to 30 letters, numbers, dots or dashes" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
-      <div><label for="admin">Your name in the listening test, if you took it</label><input type="text" id="admin" maxlength="60" autocomplete="off"></div>
+      <div><label for="admin">Your username in the listening test, if you took it</label><input type="text" id="admin" maxlength="60" autocomplete="off"></div>
       <div><label for="pw" id="pwLabel">Password</label><input type="password" id="pw" minlength="8" required autocomplete="current-password"></div>
       <div id="pw2Box" hidden><label for="pw2">Password again</label><input type="password" id="pw2" autocomplete="new-password"></div>
       <div id="oldBox" hidden><label for="old">Earlier dashboard password</label><input type="password" id="old" autocomplete="off"></div></form>
     <p class="mut small" id="lockMsg" role="status"></p>
     <p class="row"><button class="go" id="reveal" form="lock" disabled>Open the dashboard</button><button class="back">Back to the test</button></p></div>
   <div id="open" hidden>
-    <div class="top"><button class="text back">Back to the test</button><span class="row"><button class="text" id="refresh">Refresh</button><button class="text" data-csv="answers">Answers (CSV)</button><button class="text" data-csv="results">Results (CSV)</button></span></div>
+    <div class="top"><button class="text back">Back to the test</button><span class="row"><button class="text" id="refresh">Refresh</button><button class="text" data-csv="answers">Answers (CSV)</button><button class="text" data-csv="results">Results (CSV)</button><button class="text" data-csv="mos">MOS (CSV)</button></span></div>
     <form id="kits" hidden><label for="kitsKey">Key for the new tasks</label><p class="mut small">The new tasks have a key of their own, in the file private/kits-key.txt where they were made. Paste it here once.</p><div class="row"><input type="text" id="kitsKey" autocomplete="off" spellcheck="false" required><button class="go">Open them</button></div><p class="small" id="kitsMsg" role="status"></p></form>
     <h1 id="verdict"></h1><p id="basis" class="mut" role="status"></p>
     <div id="tabs" role="tablist" aria-label="Dashboard views"></div>
@@ -80,7 +92,7 @@
     <div id="player" hidden><button id="plStop">Stop</button><div><span id="plName" class="small"></span><div id="plBar"><i></i></div></div></div>
   </div>
 </section>
-<footer class="small mut" id="foot"><p id="privacy">Your name, your answers and your feedback are saved, and the person running this test can read them.</p><button class="text" id="toResults" hidden>Dashboard</button></footer>
+<footer class="small mut" id="foot"><p id="privacy">Your username and answers are saved automatically online for this research study.</p><button class="text" id="toResults" hidden>Dashboard</button></footer>
 </main>
 <script src="js/stats.js"></script>
 <script src="js/sets.js"></script>

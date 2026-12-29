@@ -1,13 +1,30 @@
 {
 const $ = id => document.getElementById(id), esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const OPTS = ['A much better', 'A slightly better', 'No difference', 'B slightly better', 'B much better'];
+const MOS_OPTS = [[1, 'Very unnatural'], [2, 'Unnatural'], [3, 'Fair'], [4, 'Natural'], [5, 'Human-like']];
 const FAULTS = { word: 'Wrong or missing word', number: 'Number read wrong', gemination: 'Wrong gemination', robotic: 'Robotic or flat', rhythm: 'Odd pauses or speed', noise: 'Noise or glitch' };
+const COPY = {
+  am: {
+    title: 'Amharic Voice Test',
+    nativeTitle: 'የአማርኛ ድምፅ ግምገማ',
+    placeholder: 'e.g. dawit94 or selam_aa',
+    mosQNative: 'ይህ ድምፅ ምን ያህል ተፈጥሯዊ እና እንደ እውነተኛ ሰው ይሰማል?',
+    abQNative: 'የትኛው ድምፅ የበለጠ ተፈጥሯዊ እና እንደ እውነተኛ ሰው ይሰማል?',
+  },
+  om: {
+    title: 'Afaan Oromo Voice Test',
+    nativeTitle: 'Qorannoo Sagalee Afaan Oromoo',
+    placeholder: 'e.g. caalaa01 or boontuu_9',
+    mosQNative: 'Sagaleen kun hangam uumamaa fi akka nama dhugaa fakkaata?',
+    abQNative: 'Sagalee kamtu caalaatti uumamaa fi akka nama dhugaa fakkaata?',
+  },
+};
 const STORE = 'tts-blind-v2', pct = x => Math.round(100 * x) + '%';
 let D, db = null, uid = null, editor = false, me = { lid: crypto.randomUUID(), sessions: {}, cur: null, name: '', revealed: [] };
 try { me = { ...me, ...JSON.parse(localStorage.getItem(STORE) || '{}') } } catch {}
 let away = false; // another tab has taken over, so this one must not write
 const keep = () => { if (!away) try { localStorage.setItem(STORE, JSON.stringify(me)) } catch {} };
-const show = id => { stop(); $('map').close(); for (const s of ['intro', 'hub', 'test', 'elsewhere', 'done', 'results']) $(s).hidden = s !== id; $('foot').hidden = id === 'test' || id === 'results'; scrollTo(0, 0) };
+const show = id => { stop(); $('map').close(); for (const s of ['intro', 'hub', 'mos', 'test', 'elsewhere', 'done', 'results']) $(s).hidden = s !== id; $('foot').hidden = id === 'test' || id === 'mos' || id === 'results'; scrollTo(0, 0) };
 
 addEventListener('storage', e => { if (e.key !== STORE || away) return; away = true; if ($('results').hidden) show('elsewhere') });
 
@@ -16,86 +33,217 @@ const player = new Audio(), urls = {}; let on = null, raf = 0, loading = false;
 const grab = (id, tries = 3) => fetch(`audio/${id}.mp3`).then(r => { if (!r.ok) throw Error(r.status); return r.blob() }).catch(e => { if (tries < 2) throw e; return new Promise(r => setTimeout(r, 700)).then(() => grab(id, tries - 1)) });
 // The whole clip is fetched before it plays, so a slow connection cannot put gaps into the speech.
 const load = id => urls[id] ||= grab(id).then(b => URL.createObjectURL(new Blob([b], { type: 'audio/mpeg' })), e => { delete urls[id]; throw e });
-const isSide = s => s === 0 || s === 1, status = (s, t) => $('two').children[s].querySelector('.st').textContent = t;
-function stop() { player.pause(); cancelAnimationFrame(raf); loading = false; if (isSide(on)) paintSide(on); document.querySelectorAll('[data-c]').forEach(b => b.textContent = 'Play'); on = null; dash.playing(null) }
-function ring() { if (!isSide(on)) return; const c = $('two').children[on]?.querySelector('.p'); if (c && player.duration) c.style.strokeDashoffset = 100 - 100 * player.currentTime / player.duration; raf = requestAnimationFrame(ring) }
+const isSide = s => s === 0 || s === 1, isMos = s => s === 'mos';
+const status = (s, t) => { const el = isMos(s) ? $('one').firstElementChild : $('two').children[s]; if (el) el.querySelector('.st').textContent = t; };
+function stop() {
+  player.pause(); cancelAnimationFrame(raf); loading = false;
+  if (isSide(on)) paintSide(on); else if (isMos(on)) paintMos();
+  document.querySelectorAll('[data-c]').forEach(b => b.textContent = 'Play'); on = null; dash.playing(null);
+}
+function ring() {
+  if (!isSide(on) && !isMos(on)) return;
+  const host = isMos(on) ? $('one').firstElementChild : $('two').children[on];
+  const c = host?.querySelector('.p');
+  if (c && player.duration) c.style.strokeDashoffset = 100 - 100 * player.currentTime / player.duration;
+  raf = requestAnimationFrame(ring);
+}
 async function play(side, id) {
   if (on === side && loading) return;
   if (on === side) {
-    if (!isSide(side)) return stop();
+    if (!isSide(side) && !isMos(side)) return stop();
     if (player.paused) { player.play(); ring() } else player.pause();
-    status(side, player.paused ? 'Paused. Tap to go on' : 'Playing'); return ready();
+    status(side, player.paused ? 'Paused. Tap to continue' : 'Playing');
+    return isMos(side) ? mosReady() : ready();
   }
-  stop(); on = side; loading = true; if (isSide(side)) { $('two').children[side].classList.add('on'); status(side, 'Loading'); ready() }
+  stop(); on = side; loading = true;
+  if (isSide(side)) { $('two').children[side].classList.add('on'); status(side, 'Loading'); ready() }
+  else if (isMos(side)) { $('one').firstElementChild.classList.add('on'); status(side, 'Loading'); mosReady() }
   try {
     const url = await load(id); if (on !== side) return;
     loading = false; player.src = url; await player.play();
-    if (isSide(side)) { status(side, 'Playing'); ring(); ready() } else if (side !== 'volume') dash.playing(side);
+    if (isSide(side)) { status(side, 'Playing'); ring(); ready() }
+    else if (isMos(side)) { status(side, 'Playing'); ring(); mosReady() }
+    else if (side !== 'volume') dash.playing(side);
   } catch (e) {
     if (on !== side || e.name === 'AbortError') return;
     stop(); const m = 'That clip did not load. Tap again.';
-    if (isSide(side)) { status(side, m); ready() } else if (side === 'volume') { $('need').hidden = false; $('need').textContent = m } else document.querySelectorAll('[data-c]').forEach(b => { if (b.dataset.c === side) b.textContent = 'Retry' });
+    if (isSide(side)) { status(side, m); ready() }
+    else if (isMos(side)) { status(side, m); mosReady() }
+    else if (side === 'volume') { $('need').hidden = false; $('need').textContent = m }
+    else document.querySelectorAll('[data-c]').forEach(b => { if (b.dataset.c === side) b.textContent = 'Retry' });
   }
 }
 const hear = s => play(s, trial()[s + 1]);
 player.onended = () => {
-  const s = on; if (!isSide(s)) return stop();
+  const s = on;
+  if (isMos(s)) { mdraft.heard++; keep(); stop(); mosReady(); return }
+  if (!isSide(s)) return stop();
   draft.heard[s]++; keep(); stop(); ready();
   if (draft.heard[1 - s]) return;
   const now = me.cur.at; status(1 - s, 'Up next');
   setTimeout(() => { if (on === null && !$('test').hidden && !$('map').open && me.cur?.at === now && !draft.heard[1 - s]) hear(1 - s) }, 700);
 };
 // Paused from outside the page, for example when headphones are unplugged.
-player.onpause = () => { if (isSide(on) && !loading && player.paused && !player.ended) { status(on, 'Paused. Tap to go on'); ready() } };
+player.onpause = () => {
+  if ((isSide(on) || isMos(on)) && !loading && player.paused && !player.ended) {
+    status(on, 'Paused. Tap to continue');
+    isMos(on) ? mosReady() : ready();
+  }
+};
 player.ontimeupdate = () => { if (player.duration) $('plBar').firstChild.style.width = 100 * player.currentTime / player.duration + '%' };
 
-/* Tasks */
-// A task is a range of sets in trials.json, for example one pair of models. Each person does one set of each task.
-// Which task an answer belongs to follows from its set number, so nothing extra is stored.
+/* Tasks & MOS Part 1 */
 const tasks = () => D.tasks?.length ? D.tasks : [{ id: 's' + (D.from || 0), from: D.from || 0, to: D.sets.length }];
 const taskOf = set => tasks().find(t => set >= t.from && set < t.to);
-// Tasks are for speakers of one language. Listeners see only those of the language they chose, or that their link names (?lang=om).
 const LANGS = { am: 'Amharic', om: 'Afaan Oromo', ti: 'Tigrinya', so: 'Somali', en: 'English' }, tongue = t => t?.lang || 'am', langs = () => [...new Set(tasks().map(tongue))];
 const mine = () => tasks().filter(t => tongue(t) === me.lang), several = () => mine().length > 1;
-// In tasks with a language every set holds the same pairs, so nobody needs a second one.
-const once = () => !!mine()[0]?.lang, listed = () => several() || once();
+const mosPool = (lang = me.lang) => D?.mos?.[lang] || [], hasMos = (lang = me.lang) => mosPool(lang).length > 0;
+const once = () => !!mine()[0]?.lang, listed = () => several() || once() || hasMos();
 const size = t => D.sets[t.from].length, minutes = t => t.min || Math.max(1, Math.round(size(t) * 12 / 34)), sum = (l, f) => l.reduce((n, x) => n + f(x), 0);
-const setLang = l => { if (me.lang !== l) { if (me.lang) me.level = null; me.lang = l } };
-// This person's set in a task: a finished one if there is one, otherwise the one with the most answers.
-const mineIn = t => Object.entries({ ...stored, ...me.sessions, ...(me.cur ? { [me.cur.sid]: me.cur } : {}) }).map(([sid, s]) => ({ ...s, sid })).filter(s => Array.isArray(s.ans) && low(s.name) === low(me.name) && s.set >= t.from && s.set < t.to && valid(s)).sort((x, y) => !!y.done - !!x.done || y.ans.length - x.ans.length)[0];
+const setLang = l => { if (me.lang !== l) me.lang = l };
+const low = s => (s || '').trim().toLowerCase();
+const allSessions = () => Object.entries({ ...stored, ...me.sessions, ...(me.cur ? { [me.cur.sid]: me.cur } : {}) }).map(([sid, s]) => ({ ...s, sid }));
+// This person's set in an A/B task: a finished one if there is one, otherwise the one with the most answers.
+const mineIn = t => allSessions().filter(s => s.type !== 'mos' && Array.isArray(s.ans) && low(s.name) === low(me.name) && s.set >= t.from && s.set < t.to && valid(s)).sort((x, y) => !!y.done - !!x.done || y.ans.length - x.ans.length)[0];
+const mineMos = (lang = me.lang) => allSessions().filter(s => s.type === 'mos' && (s.lang || 'am') === lang && Array.isArray(s.ans) && low(s.name) === low(me.name) && valid(s)).sort((x, y) => !!y.done - !!x.done || y.ans.length - x.ans.length)[0];
 const mix = s => { let h = 7; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 0x5bd1e995); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return (h ^ h >>> 15) >>> 0 };
-// Everyone gets the tasks in an order of their own, so that tiredness does not fall on the same comparison each time.
-// Tasks already begun come first and keep their number.
+const myMosItems = (lang = me.lang) => [...mosPool(lang)].sort((a, b) => mix(low(me.name) + a.clip) - mix(low(me.name) + b.clip));
 const myTasks = () => mine().map(t => ({ t, s: mineIn(t), size: size(t) })).sort((x, y) => !!y.s - !!x.s || (x.s ? (x.s.started || '').localeCompare(y.s.started || '') : mix(low(me.name) + x.t.id) - mix(low(me.name) + y.t.id)));
-const totals = l => ({ done: l.reduce((n, x) => n + (x.s?.ans.length || 0), 0), all: l.reduce((n, x) => n + x.size, 0), finished: l.filter(x => x.s?.done).length });
-function drawTasks() {
-  const l = listed() ? myTasks() : [], n = totals(l), next = l.find(x => x.s && !x.s.done) || l.find(x => !x.s);
-  const html = !l.length ? '' : `<p class="total"><b>${n.done} of ${n.all} pairs done</b> <span class="mut">${n.finished} of ${l.length} ${l.length === 1 ? 'task' : 'tasks'} finished</span></p><div class="pbar"><i style="width:${100 * n.done / n.all}%"></i></div><ol class="tasks">${l.map((x, i) => { const k = x.s?.ans.length || 0; return `<li><div><b>Task ${i + 1}</b><small>${k ? `${k} of ${x.size} pairs` : `${x.size} pairs, about ${minutes(x.t)} minutes`}</small><div class="pbar"><i style="width:${100 * k / x.size}%"></i></div></div>${x.s?.done ? '<span class="fin">✓ Done</span>' : `<button data-task="${esc(x.t.id)}" class="${x === next ? 'go' : ''}" aria-label="${x.s ? 'Continue' : 'Start'} task ${i + 1}">${x.s ? 'Continue' : 'Start'}</button>`}</li>` }).join('')}</ol>`;
-  document.querySelectorAll('.tasklist').forEach(e => e.innerHTML = html); $('hubTitle').textContent = `Your tasks, ${me.name.trim()}`;
+const abLabel = (idx, total, offset) => total === 1 ? `Part ${offset + 1}: Voice Comparison (A vs. B)` : `Part ${offset + idx + 1}: Voice Comparison — Set ${idx + 1}`;
+const totals = (l, ms) => {
+  const mAll = hasMos() ? mosPool().length : 0, mDone = ms?.ans?.length || 0;
+  return {
+    done: mDone + l.reduce((n, x) => n + (x.s?.ans.length || 0), 0),
+    all: mAll + l.reduce((n, x) => n + x.size, 0),
+    finished: (hasMos() && ms?.done ? 1 : 0) + l.filter(x => x.s?.done).length,
+    parts: (hasMos() ? 1 : 0) + l.length,
+  };
+};
+function nextPendingPart() {
+  if (hasMos()) { const ms = mineMos(); if (!ms?.done) return { kind: 'mos', label: 'Part 1: Single Voice Ratings (1–5)' }; }
+  const l = myTasks(), off = hasMos() ? 1 : 0;
+  const idx = l.findIndex(x => x.s && !x.s.done);
+  const pick = idx >= 0 ? idx : l.findIndex(x => !x.s);
+  if (pick >= 0) return { kind: 'ab', task: l[pick].t, label: abLabel(pick, l.length, off) };
+  return null;
 }
+function drawTasks() {
+  const l = listed() ? myTasks() : [], ms = hasMos() ? mineMos() : null, n = totals(l, ms);
+  const next = nextPendingPart(), off = hasMos() ? 1 : 0;
+  const rows = [];
+  if (hasMos()) {
+    const mAll = mosPool().length, k = ms?.ans?.length || 0, isNext = next?.kind === 'mos';
+    rows.push(`<li><div><b>Part 1: Single Voice Ratings (1–5)</b><small>${k ? `${k} of ${mAll} clips rated` : `${mAll} short clips · about 1 minute · Rate how natural each voice sounds`}</small><div class="pbar"><i style="width:${100 * k / mAll}%"></i></div></div>${ms?.done ? '<span class="fin">✓ Done</span>' : `<button data-mos="1" class="${isNext ? 'go' : ''}">${k ? 'Continue' : 'Start'}</button>`}</li>`);
+  }
+  l.forEach((x, i) => {
+    const k = x.s?.ans.length || 0, isNext = next?.kind === 'ab' && next.task.id === x.t.id;
+    rows.push(`<li><div><b>${abLabel(i, l.length, off)}</b><small>${k ? `${k} of ${x.size} pairs done` : `${x.size} pairs · about ${minutes(x.t)} minutes · Pick which voice sounds more natural`}</small><div class="pbar"><i style="width:${100 * k / x.size}%"></i></div></div>${x.s?.done ? '<span class="fin">✓ Done</span>' : `<button data-task="${esc(x.t.id)}" class="${isNext ? 'go' : ''}">${k ? 'Continue' : 'Start'}</button>`}</li>`);
+  });
+  const html = !rows.length ? '' : `<p class="total"><b>${n.done} of ${n.all} items done</b> <span class="mut">(${n.finished} of ${n.parts} ${n.parts === 1 ? 'part' : 'parts'} finished)</span></p><div class="pbar"><i style="width:${100 * n.done / n.all}%"></i></div><ol class="tasks">${rows.join('')}</ol>`;
+  document.querySelectorAll('.tasklist').forEach(e => e.innerHTML = html);
+  const langName = LANGS[me.lang] || '';
+  $('hubTitle').textContent = `${langName ? langName + ' Test' : 'Your test'} — @${me.name.trim()}`;
+}
+function parkCur() { if (me.cur) { me.sessions[me.cur.sid] = me.cur; me.cur = null } }
 function openTask(t) {
   wake(); const s = mineIn(t); if (s?.done) return drawTasks();
-  if (me.cur && me.cur.sid !== s?.sid) { me.sessions[me.cur.sid] = me.cur; me.cur = null }
+  if (me.cur && me.cur.sid !== s?.sid) parkCur();
   if (!s) return begin(t);
   if (!me.cur) { me.cur = me.sessions[s.sid] || { ...s, at: D.sets[s.set].length - 1, drafts: {} }; if (!me.sessions[s.sid]) me.cur.at = nextOpen() ?? me.cur.at; delete me.sessions[s.sid] }
-  me.cur.level = me.level || me.cur.level; me.cur.gear = me.gear || me.cur.gear; keep(); show('test'); pair();
+  me.cur.level = 'native'; me.cur.gear = 'headphones'; keep(); show('test'); pair();
 }
-document.querySelectorAll('.tasklist').forEach(e => e.onclick = e => { const id = e.target.dataset.task; if (id) openTask(tasks().find(t => t.id === id)) });
+function openMos() {
+  wake(); if (!hasMos()) return;
+  const s = mineMos(); if (s?.done) return drawTasks();
+  if (me.cur && me.cur.sid !== s?.sid) parkCur();
+  if (!s) {
+    me.cur = { sid: 'mos_' + me.lang + '_' + crypto.randomUUID().slice(0, 8), type: 'mos', lang: me.lang, name: me.name.trim(), level: 'native', gear: 'headphones', started: new Date().toISOString(), after: me.revealed.includes(low(me.name)), ans: [], at: 0, drafts: {} };
+  } else if (!me.cur) {
+    me.cur = me.sessions[s.sid] || { ...s, at: 0, drafts: {} };
+    if (!me.sessions[s.sid]) me.cur.at = nextMosOpen() ?? 0;
+    delete me.sessions[s.sid];
+  }
+  keep(); show('mos'); renderMos();
+}
+document.querySelectorAll('.tasklist').forEach(e => e.onclick = e => {
+  if (e.target.dataset.mos) return openMos();
+  const id = e.target.dataset.task; if (id) openTask(tasks().find(t => t.id === id));
+});
 
-/* One pair at a time */
-// Answers are kept in the order they were given, and each is matched to its pair by its two clips.
+/* Part 1: Single Voice MOS (1-5) */
+let mdraft;
+const mosItem = (n = me.cur.at) => myMosItems(me.cur.lang)[n];
+const mosGiven = (n = me.cur.at) => { const it = mosItem(n); return it ? me.cur.ans.findIndex(x => x.c === it.clip) : -1 };
+const nextMosOpen = () => { const all = myMosItems(me.cur.lang).length; for (let i = 1; i <= all; i++) { const n = (me.cur.at + i) % all; if (mosGiven(n) < 0) return n } return null };
+function mosLeave() {
+  stop(); mdraft.ms += Date.now() - mdraft.from; mdraft.from = Date.now();
+  if (!mdraft.heard || !mdraft.r) return keep();
+  const it = mosItem(), i = mosGiven(), x = { c: it.clip, r: mdraft.r, plays: mdraft.heard, ms: mdraft.ms };
+  if (i < 0) me.cur.ans.push(x); else me.cur.ans[i] = x;
+  delete me.cur.drafts[me.cur.at]; keep();
+}
+const mtell = (text, kind) => { $('mhint').textContent = text; $('mhint').className = kind };
+function paintMos() {
+  const el = $('one').firstElementChild; if (!el) return;
+  el.classList.remove('on'); el.querySelector('.p').style.strokeDashoffset = mdraft.heard ? 0 : 101;
+  status('mos', mdraft.heard ? 'Heard. Tap to replay' : 'Tap to listen');
+}
+function mosReady() {
+  const needListen = !mdraft.heard, full = !needListen && !!mdraft.r, busy = needListen && isMos(on) && !player.paused || loading, b = $('mnext');
+  const lastUnrated = nextMosOpen() === null || (nextMosOpen() === me.cur.at && mosGiven() < 0);
+  b.textContent = busy ? 'Playing clip' : needListen ? (on === 'mos' ? 'Continue clip' : 'Play clip') : !full ? 'Choose 1–5' : lastUnrated ? 'Finish Part 1 →' : 'Next clip →';
+  b.setAttribute('aria-disabled', busy || (!needListen && !full));
+  $('mscale').disabled = needListen;
+  $('mhint').textContent = needListen ? (isMos(on) ? 'Listen to the end' : '') : full && mosGiven() >= 0 ? '✓ Saved' : ''; $('mhint').className = '';
+}
+function renderMos() {
+  const items = myMosItems(me.cur.lang), all = items.length;
+  me.cur.drafts ||= {}; if (!mosItem()) me.cur.at = 0;
+  const n = me.cur.at, it = mosItem(), was = me.cur.ans[mosGiven()], done = me.cur.ans.length;
+  mdraft = me.cur.drafts[n] ||= was ? { heard: was.plays || 1, r: was.r, ms: was.ms || 0 } : { heard: 0, r: null, ms: 0 };
+  mdraft.from = Date.now();
+  $('mpos').textContent = `Part 1 · Clip ${n + 1} of ${all}`;
+  $('mbar').querySelector('i').style.width = (100 * done / all) + '%';
+  $('mprev').hidden = !n;
+  $('mline').textContent = it.text || ''; $('mline').lang = me.cur.lang || 'am';
+  $('mqNative').textContent = COPY[me.cur.lang]?.mosQNative || '';
+  $('one').innerHTML = `<button class="play" id="playMos" aria-label="Play voice clip" aria-describedby="stMos"><span class="dial"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.5" pathLength="100"/><circle class="p" cx="18" cy="18" r="16.5" pathLength="100"/></svg>▶</span><span class="st" id="stMos"></span></button>`;
+  $('mopts').innerHTML = MOS_OPTS.map(([v, txt]) => `<label><input type="radio" name="mr${n}" id="mr${v}" value="${v}" ${mdraft.r === v ? 'checked' : ''}><b>${v}</b><span>${txt}</span></label>`).join('');
+  paintMos(); mosReady();
+  load(it.clip).catch(() => {});
+  const up = items[n + 1]; if (up) setTimeout(() => load(up.clip).catch(() => {}), 1000);
+}
+$('one').addEventListener('click', e => { if (e.target.closest('.play')) play('mos', mosItem().clip) });
+for (const ev of ['click', 'change']) {
+  $('mopts').addEventListener(ev, e => { if (e.target.type === 'radio') { mdraft.r = +e.target.value; keep(); mosReady() } });
+}
+function mosGo(n) {
+  const from = me.cur.at; mosLeave(); const ok = mosGiven() >= 0;
+  me.cur.at = n; keep(); renderMos(); save(); scrollTo(0, 0);
+  if (ok) mtell(`✓ Clip ${from + 1} saved`, 'good');
+}
+$('mnext').onclick = () => {
+  if (!mdraft.heard) { if (!loading && !(isMos(on) && !player.paused)) play('mos', mosItem().clip); return }
+  if (!mdraft.r) return mtell('Choose a rating from 1 to 5', 'warn');
+  mosLeave();
+  const n = nextMosOpen(); if (n !== null) { me.cur.at = n; keep(); renderMos(); save(); scrollTo(0, 0); mtell('✓ Saved', 'good'); return }
+  me.cur.done = new Date().toISOString(); me.last = me.cur.sid; const s = me.cur; me.sessions[s.sid] = s; me.cur = null; keep(); finish(); save();
+};
+$('mprev').onclick = () => mosGo(me.cur.at - 1);
+$('mquit').onclick = () => { mosLeave(); finish(); save() };
+
+/* Part 2+: One pair at a time (A vs B) */
 let draft;
 const trial = (n = me.cur.at) => D.sets[me.cur.set][n], given = (n = me.cur.at) => me.cur.ans.findIndex(x => x.a === trial(n)[1] && x.b === trial(n)[2]);
 const nextOpen = () => { const all = D.sets[me.cur.set].length; for (let i = 1; i < all; i++) { const n = (me.cur.at + i) % all; if (given(n) < 0) return n } return null };
 const shape = x => JSON.stringify([x.p, x.ta, x.tb, x.na, x.nb]);
-// Leaving a pair records it if both clips were heard and a choice was made. Otherwise it waits as a draft.
 function leave() {
   stop(); draft.ms += Date.now() - draft.from; draft.from = Date.now();
   if (lacks() !== null || draft.p === null) return keep();
   const t = trial(), i = given(), x = { a: t[1], b: t[2], p: draft.p, ta: draft.t[0], tb: draft.t[1], na: draft.note[0].trim(), nb: draft.note[1].trim(), plays: draft.heard, ms: draft.ms };
   if (i < 0) me.cur.ans.push(x);
   else if (shape(x) !== shape(me.cur.ans[i])) {
-    if (me.cur.blind > i) { me.cur.ans.splice(i, 1); me.cur.ans.push(x); me.cur.blind-- } // changed after the models were known
+    if (me.cur.blind > i) { me.cur.ans.splice(i, 1); me.cur.ans.push(x); me.cur.blind-- }
     else me.cur.ans[i] = x;
   }
   delete me.cur.drafts[me.cur.at]; keep();
@@ -109,28 +257,36 @@ function go(n) {
   else if (ok) tell(`✓ Pair ${from + 1} saved`, 'good'); else if (begun) tell(`Pair ${from + 1} is not finished`, 'warn');
 }
 function paintSide(s) { const el = $('two').children[s]; if (!el) return; el.classList.remove('on'); el.querySelector('.p').style.strokeDashoffset = draft.heard[s] ? 0 : 101; status(s, draft.heard[s] ? 'Heard. Tap to replay' : 'Tap to listen') }
-const lacks = () => !draft.heard[0] ? 0 : !draft.heard[1] ? 1 : null; // the side still to be heard to its end
-// The main button always names the next thing to do, so it is enough to follow it from start to finish.
+const lacks = () => !draft.heard[0] ? 0 : !draft.heard[1] ? 1 : null;
 function ready() {
   const l = lacks(), full = l === null && draft.p !== null, busy = l !== null && isSide(on) && !player.paused || loading, b = $('next');
-  b.textContent = busy ? `Playing ${'AB'[on]}` : l !== null ? (on === l ? `Go on with ${'AB'[l]}` : draft.heard[0] || draft.heard[1] ? `Listen to ${'AB'[l]}` : 'Listen to both') : !full ? 'Choose one' : nextOpen() === null ? 'Finish' : 'Next pair';
+  b.textContent = busy ? `Playing ${'AB'[on]}` : l !== null ? (on === l ? `Continue ${'AB'[l]}` : draft.heard[0] || draft.heard[1] ? `Listen to ${'AB'[l]}` : 'Listen to both') : !full ? 'Choose one' : nextOpen() === null ? 'Finish part →' : 'Next pair →';
   b.setAttribute('aria-disabled', busy || (l === null && !full));
   $('scale').disabled = l !== null;
   $('hint').textContent = l !== null ? (isSide(on) ? 'Listen to the end' : '') : full && given() >= 0 ? '✓ Saved' : ''; $('hint').className = '';
 }
 function pair() {
   const all = D.sets[me.cur.set].length;
-  if (me.cur.draft) { (me.cur.drafts ||= {})[me.cur.ans.length] = me.cur.draft; me.cur.draft = null } // saved before pairs could be taken in any order
+  if (me.cur.draft) { (me.cur.drafts ||= {})[me.cur.ans.length] = me.cur.draft; me.cur.draft = null }
   me.cur.drafts ||= {}; if (!trial()) { me.cur.at = all - 1; me.cur.at = nextOpen() ?? all - 1 }
   const n = me.cur.at, t = trial(), was = me.cur.ans[given()], done = me.cur.ans.length;
   draft = me.cur.drafts[n] ||= was ? { heard: [...was.plays], p: was.p, t: [[...was.ta], [...was.tb]], note: [was.na, was.nb], ms: was.ms } : { heard: [0, 0], p: null, t: [[], []], note: ['', ''], ms: 0 };
   draft.ms ||= 0; draft.from = Date.now();
-  const mineAll = several() && taskOf(me.cur.set) ? myTasks() : [], spot = mineAll.findIndex(x => x.s?.sid === me.cur.sid), all3 = totals(mineAll);
-  $('pos').textContent = spot < 0 ? `Pair ${n + 1} of ${all}` : `Task ${spot + 1}, pair ${n + 1} of ${all}`; $('overall').hidden = spot < 0; $('overall').textContent = `${all3.done} of ${all3.all} pairs done in all ${mineAll.length} tasks`;
-  $('prev').hidden = !n; $('bar').innerHTML = (spot < 0 ? [done / all] : mineAll.map(x => (x.s?.ans.length || 0) / x.size)).map(x => `<span><i style="width:${100 * x}%"></i></span>`).join('');
+  const mineAll = taskOf(me.cur.set) ? myTasks() : [], spot = mineAll.findIndex(x => x.s?.sid === me.cur.sid), off = hasMos() ? 1 : 0, partNum = spot >= 0 ? spot + off + 1 : off + 1;
+  const allTotals = totals(mineAll, hasMos() ? mineMos() : null);
+  $('pos').textContent = `Part ${partNum} · Pair ${n + 1} of ${all}`;
+  $('overall').hidden = allTotals.parts <= 1;
+  $('overall').textContent = `${allTotals.done} of ${allTotals.all} items done across all ${allTotals.parts} parts`;
+  $('prev').hidden = !n;
+  const bars = [];
+  if (hasMos()) bars.push((mineMos()?.ans?.length || 0) / mosPool().length);
+  for (const x of mineAll) bars.push((x.s?.ans.length || 0) / x.size);
+  $('bar').innerHTML = (bars.length ? bars : [done / all]).map(x => `<span><i style="width:${100 * x}%"></i></span>`).join('');
   $('mapSum').textContent = `${done} of ${all} pairs done`;
   $('cells').innerHTML = Array.from({ length: all }, (_, i) => { const ok = given(i) >= 0; return `<button data-n="${i}" class="${ok ? 'ok' : ''}" ${i === n ? 'aria-current="true"' : ''} aria-label="Pair ${i + 1}, ${ok ? 'done' : 'not done'}">${i + 1}</button>` }).join('');
-  $('line').textContent = D.texts[t[0]]; $('line').lang = tongue(taskOf(me.cur.set)); $('en').textContent = D.en[t[0]] || '';
+  const lang = tongue(taskOf(me.cur.set));
+  $('line').textContent = D.texts[t[0]]; $('line').lang = lang; $('en').textContent = D.en[t[0]] || '';
+  $('qNative').textContent = COPY[lang]?.abQNative || '';
   $('two').innerHTML = ['A', 'B'].map((l, s) => `<button class="play" id="play${l}" data-s="${s}" aria-label="Play ${l}" aria-describedby="st${l}"><span class="dial"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.5" pathLength="100"/><circle class="p" cx="18" cy="18" r="16.5" pathLength="100"/></svg>${l}</span><span class="st" id="st${l}"></span></button>`).join('');
   $('notes').innerHTML = ['A', 'B'].map((l, s) => `<fieldset><legend>What is wrong with ${l}?</legend><div class="pills">${Object.entries(FAULTS).map(([k, v]) => `<label><input type="checkbox" id="x${l}${k}" data-s="${s}" value="${k}" ${draft.t[s].includes(k) ? 'checked' : ''}>${v}</label>`).join('')}</div><textarea id="note${l}" data-s="${s}" maxlength="600" placeholder="Anything else about ${l}" aria-label="Written feedback on ${l}">${esc(draft.note[s])}</textarea></fieldset>`).join('');
   $('fb').open = draft.t.some(t => t.length) || draft.note.some(Boolean);
@@ -141,7 +297,6 @@ function pair() {
 }
 $('two').addEventListener('click', e => { const b = e.target.closest('.play'); if (b) hear(+b.dataset.s) });
 $('notes').addEventListener('input', e => { if (e.target.tagName === 'TEXTAREA') { draft.note[e.target.dataset.s] = e.target.value; keep() } });
-// Safari does not always send 'change' for radios and checkboxes that were just drawn, so read the state on click too.
 for (const ev of ['click', 'change']) {
   $('opts').addEventListener(ev, e => { if (e.target.type === 'radio') { draft.p = +e.target.value; keep(); ready() } });
   $('notes').addEventListener(ev, e => { if (e.target.type === 'checkbox') { const s = e.target.dataset.s; draft.t[s] = [...$('notes').children[s].querySelectorAll('input:checked')].map(x => x.value); keep() } });
@@ -149,87 +304,121 @@ for (const ev of ['click', 'change']) {
 $('next').onclick = () => {
   const l = lacks();
   if (l !== null) { if (!loading && !(isSide(on) && !player.paused)) hear(l); return }
-  if (draft.p === null) return tell('Choose which one sounds more natural', 'warn');
+  if (draft.p === null) return tell('Choose which voice sounds more natural', 'warn');
   const n = nextOpen(); if (n !== null) return go(n);
   leave();
   me.cur.done = new Date().toISOString(); me.last = me.cur.sid; const s = me.cur; me.sessions[s.sid] = s; me.cur = null; keep(); finish(); save();
 };
 $('prev').onclick = () => go(me.cur.at - 1);
 addEventListener('keydown', e => {
-  if ($('test').hidden || $('map').open || e.target.tagName === 'TEXTAREA' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
+  if (e.target.tagName === 'TEXTAREA' || e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey || e.repeat) return;
   const k = e.key.toLowerCase();
+  if (!$('mos').hidden) {
+    if (k === ' ' || k === 'p') { e.preventDefault(); play('mos', mosItem().clip) }
+    else if (/^[1-5]$/.test(k)) $('mr' + k)?.click();
+    else if (k === 'enter' && !/BUTTON|SUMMARY/.test(document.activeElement.tagName)) { e.preventDefault(); $('mnext').click() }
+    return;
+  }
+  if ($('test').hidden || $('map').open) return;
   if (k === 'a' || k === 'b') hear(+(k === 'b'));
-  else if (/^[1-5]$/.test(k)) $('p' + (k - 1)).click();
+  else if (/^[1-5]$/.test(k)) $('p' + (k - 1))?.click();
   else if (k === 'enter' && !/BUTTON|SUMMARY/.test(document.activeElement.tagName)) { e.preventDefault(); $('next').click() }
 });
 
-/* Saving: this device always; the shared store when the viewer may write there */
-const bare = s => ({ name: s.name, set: s.set, level: s.level, gear: s.gear, started: s.started, done: s.done || null, after: !!s.after, blind: s.blind ?? null, ans: s.ans });
+/* Saving: this device always; Firebase when available */
+const bare = s => s.type === 'mos'
+  ? { type: 'mos', lang: s.lang || 'am', name: s.name, level: s.level || 'native', gear: s.gear || 'headphones', started: s.started, done: s.done || null, after: !!s.after, ans: s.ans }
+  : { name: s.name, set: s.set, level: s.level || 'native', gear: s.gear || 'headphones', started: s.started, done: s.done || null, after: !!s.after, blind: s.blind ?? null, ans: s.ans };
 let saving = false, dirty = false, synced = false, stored = {};
-let again = 0, pause = 4000; // after a failed save: try again on its own, less and less often
+let again = 0, pause = 4000;
+const setSaved = t => { $('saved').textContent = t; $('msaved').textContent = t };
 addEventListener('online', () => { if (again) save() });
 async function save() {
   if (away) return; clearTimeout(again); again = 0;
-  if (!db || !uid || D.rehearsal) { $('saved').textContent = 'Kept on this device'; return }
+  if (!db || !uid || D.rehearsal) { setSaved('Kept on this device'); return }
   if (saving) { dirty = true; return }
-  saving = true; synced = false; $('saved').textContent = 'Saving'; const last = me.last;
+  saving = true; synced = false; setSaved('Saving'); const last = me.last;
   const all = { ...me.sessions, ...(me.cur ? { [me.cur.sid]: me.cur } : {}) };
-  try { await db.doc('votes/' + uid).set({ sessions: { ...stored, ...Object.fromEntries(Object.entries(all).map(([k, s]) => [k, bare(s)])) } }); $('saved').textContent = 'Saved'; me.saved = last; synced = true; pause = 4000; keep() }
-  catch { $('saved').textContent = 'Kept on this device'; again = setTimeout(save, pause); pause = Math.min(pause * 2, 120000) }
+  try { await db.doc('votes/' + uid).set({ sessions: { ...stored, ...Object.fromEntries(Object.entries(all).map(([k, s]) => [k, bare(s)])) } }); setSaved('Saved'); me.saved = last; synced = true; pause = 4000; keep() }
+  catch { setSaved('Kept on this device'); again = setTimeout(save, pause); pause = Math.min(pause * 2, 120000) }
   saving = false; if (!$('done').hidden) finish(false); if (dirty) { dirty = false; save() }
 }
 const b64 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s) }, unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
 const encode = o => b64(new TextEncoder().encode(JSON.stringify(o))), decode = s => JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(s.trim()), c => c.charCodeAt(0))));
 function finish(move = true) {
-  const open = !!me.cur, s = me.cur || me.sessions[me.last], ok = open ? synced : me.saved === me.last, all = D.sets[s.set].length;
-  $('thanks').textContent = open ? `Saved, ${s.name}` : `Thank you, ${s.name}`; $('resume').hidden = !open || (listed() && !!taskOf(s.set)); drawTasks(); $('see').hidden = !editor;
-  $('doneMsg').textContent = D.rehearsal ? 'This was a rehearsal, so nothing was sent.' : open && ok ? `${s.ans.length} of ${all} pairs answered. Carry on now, or come back on this device and type the same name.` : open ? `${s.ans.length} of ${all} pairs answered, kept on this device. To hand in what you have so far, copy the code below and send it to the person who invited you.` : ok && several() ? (totals(myTasks()).finished === mine().length ? 'All your tasks are finished and saved. That was a great help.' : 'That task is finished and saved. The next one is ready below, now or another day.') : ok ? !once() && freeSets().length ? 'Your set is finished and saved. Another set uses different pairs, and every extra set makes the result firmer.' : 'Your answers are finished and saved. That was a great help.' : 'Your answers are on this device only. Copy the code below and send it to the person who invited you.';
+  const open = !!me.cur, s = me.cur || me.sessions[me.last], ok = open ? synced : me.saved === me.last;
+  const isM = s?.type === 'mos', all = isM ? mosPool(s.lang).length : D.sets[s.set].length;
+  const next = nextPendingPart();
+  $('thanks').textContent = open ? `Progress saved, @${s.name}` : next ? `Part finished, @${s.name}!` : `All done — thank you, @${s.name}!`;
+  $('resume').hidden = !open || listed();
+  $('nextPart').hidden = open || !next;
+  if (next) $('nextPart').textContent = `Continue to ${next.label} →`;
+  drawTasks(); $('see').hidden = !editor;
+  const unit = isM ? 'clips' : 'pairs';
+  $('doneMsg').textContent = D.rehearsal ? 'This was a rehearsal, so nothing was sent.'
+    : open && ok ? `${s.ans.length} of ${all} ${unit} answered and saved online. Continue below now, or come back later with the same username.`
+    : open ? `${s.ans.length} of ${all} ${unit} answered, kept on this device. To hand in what you have so far, copy the code below and send it back.`
+    : ok && next ? 'Your answers for this part are saved online. Tap the button below to move to the next part, or pause and return anytime.'
+    : ok ? 'Every part is finished and saved automatically online. Thank you so much for your help!'
+    : 'Your answers are on this device only. Copy the code below and send it to the person who invited you.';
   $('codeBox').hidden = ok || D.rehearsal || !s.ans.length; $('code').value = encode({ lid: me.lid, sid: s.sid, s: bare(s) });
   $('more').hidden = open || listed() || !freeSets().length; if (move) show('done');
 }
 $('copy').onclick = async () => { try { await navigator.clipboard.writeText($('code').value); $('copy').textContent = 'Copied' } catch { $('code').select() } };
+$('nextPart').onclick = () => { const n = nextPendingPart(); if (!n) return; if (n.kind === 'mos') openMos(); else openTask(n.task) };
 
-/* Start */
-// Sets this person has not had, and if possible ones nobody on this device has had.
+/* Start — Unique username only */
 const freeSets = (t = mine()[0]) => {
-  const past = [...Object.values(me.sessions), ...Object.values(stored)], used = l => new Set(l.map(s => s.set)), mine = used(past.filter(s => low(s.name) === low(me.name))), any = used(past);
-    const left = D.sets.map((_, i) => i).filter(i => i >= t.from && i < t.to && !mine.has(i)), fresh = left.filter(i => !any.has(i)); return fresh.length ? fresh : left;
+  const past = [...Object.values(me.sessions), ...Object.values(stored)].filter(s => s.type !== 'mos'), used = l => new Set(l.map(s => s.set)), mineU = used(past.filter(s => low(s.name) === low(me.name))), any = used(past);
+  const left = D.sets.map((_, i) => i).filter(i => i >= t.from && i < t.to && !mineU.has(i)), fresh = left.filter(i => !any.has(i)); return fresh.length ? fresh : left;
 };
 const picked = n => document.querySelector(`input[name=${n}]:checked`)?.value;
-const low = s => (s || '').trim().toLowerCase();
-function begin(t = mine()[0]) { const free = freeSets(t); me.cur = { sid: crypto.randomUUID().slice(0, 8), name: me.name.trim(), set: free[Math.floor(Math.random() * free.length)], level: me.level, gear: me.gear, started: new Date().toISOString(), after: me.revealed.includes(low(me.name)), ans: [], at: 0, drafts: {} }; keep(); show('test'); pair() }
-const parked = () => [me.cur, ...Object.values(me.sessions)].find(s => s && !s.done && valid(s) && low(s.name) === low(me.name) && taskOf(s.set) && tongue(taskOf(s.set)) === me.lang);
-const canStart = () => { me.name = $('name').value; if (D && picked('lang') && picked('lang') !== me.lang) { setLang(picked('lang')); describe() } me.level = picked('level'); me.gear = picked('gear'); const ok = D && mine().length && low(me.name) && me.level && me.gear; $('start').disabled = !ok; $('need').hidden = !!ok; $('start').textContent = D && low(me.name) && (several() ? mine().some(mineIn) : parked()) ? 'Continue' : 'Start' };
-// The words on the start page that depend on the language.
+function begin(t = mine()[0]) { const free = freeSets(t); me.cur = { sid: crypto.randomUUID().slice(0, 8), name: me.name.trim(), set: free[Math.floor(Math.random() * free.length)], level: 'native', gear: 'headphones', started: new Date().toISOString(), after: me.revealed.includes(low(me.name)), ans: [], at: 0, drafts: {} }; keep(); show('test'); pair() }
+const hasProgress = () => (hasMos() && !!mineMos()) || mine().some(mineIn);
+const canStart = () => {
+  me.name = $('name').value;
+  if (D && picked('lang') && picked('lang') !== me.lang) { setLang(picked('lang')); describe() }
+  const uname = low(me.name), ok = D && mine().length && uname.length >= 2;
+  $('start').disabled = !ok; $('need').hidden = !!ok;
+  $('need').textContent = !D ? 'Loading test...' : !mine().length ? 'Choose your language above.' : uname.length === 0 ? 'Enter a unique username to start.' : 'Username needs at least 2 characters.';
+  $('start').textContent = ok && hasProgress() ? 'Continue →' : 'Start Listening →';
+};
 function describe() {
-  const l = mine(), n = LANGS[me.lang] || me.lang, pairs = sum(l, size), time = sum(l, minutes);
-  $('sameLang').textContent = l.length ? `the same ${n} sentence` : 'the same sentence'; $('levelQ').textContent = l.length ? `Your ${n}` : 'How well you speak it';
-  $('size').textContent = !l.length ? 'a few short tasks' : l.length > 1 ? `${l.length} short tasks with ${pairs} pairs, about ${time} minutes in all` : `${pairs} pairs, about ${time} minutes`;
-  document.querySelectorAll('input[name=level]').forEach(x => x.checked = x.value === me.level);
+  const l = mine(), n = LANGS[me.lang] || '', cp = COPY[me.lang] || {};
+  const pairs = sum(l, size), mCnt = hasMos() ? mosPool().length : 0, time = sum(l, minutes) + (mCnt ? 1 : 0);
+  document.title = cp.title || (n ? `${n} Voice Test` : 'Voice Listening Test');
+  $('introTitle').textContent = cp.title || (n ? `${n} Voice Test` : 'Voice Listening Test');
+  $('introNative').textContent = cp.nativeTitle || '';
+  if (cp.placeholder) $('name').placeholder = cp.placeholder;
+  $('sameLang').textContent = n ? `each ${n} voice` : 'each voice';
+  $('size').textContent = !l.length ? ''
+    : mCnt ? `Part 1 has ${mCnt} short single clips (1–5), followed by ${pairs} A vs. B pairs — about ${time} minutes total.`
+    : `${pairs} A vs. B pairs, about ${time} minutes total.`;
 }
 $('intro').addEventListener('input', () => { canStart(); keep() });
+$('name').addEventListener('keydown', e => { if (e.key === 'Enter' && !$('start').disabled) { e.preventDefault(); $('start').click() } });
 const wake = () => { player.src = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA=='; player.play().catch(() => {}) };
 $('start').onclick = () => {
-  wake();
-  if (several() || once() && mineIn(mine()[0])?.done) { keep(); drawTasks(); return show('hub') }
-  const open = parked();
-  if (me.cur && me.cur !== open) me.sessions[me.cur.sid] = me.cur; // someone else's unfinished set waits for them
-  if (!open) return begin();
-  delete me.sessions[open.sid]; me.cur = open; me.cur.level = me.level; me.cur.gear = me.gear; keep(); show('test'); pair();
+  wake(); me.level = 'native'; me.gear = 'headphones'; keep();
+  if (hasProgress()) { drawTasks(); return show('hub') }
+  const n = nextPendingPart();
+  if (n?.kind === 'mos') return openMos();
+  if (n?.kind === 'ab') return openTask(n.task);
+  drawTasks(); show('hub');
 };
-$('other').onclick = () => { me.name = ''; me.level = me.gear = null; keep(); $('name').value = ''; document.querySelectorAll('#intro input[type=radio]').forEach(x => x.checked = false); show('intro'); canStart(); $('name').focus() };
+$('other').onclick = () => { me.name = ''; keep(); $('name').value = ''; show('intro'); canStart(); $('name').focus() };
 $('more').onclick = () => begin(); $('hubOther').onclick = () => $('other').click();
 $('quit').onclick = () => { leave(); finish(); save() };
 $('openMap').onclick = () => { if (isSide(on) && !player.paused) hear(on); $('map').showModal(); $('cells').querySelector('[aria-current]').focus() };
 $('closeMap').onclick = () => $('map').close();
 $('map').onclick = e => { if (e.target === $('map')) $('map').close() };
 $('cells').onclick = e => { const n = e.target.dataset.n; if (n === undefined) return; $('map').close(); if (+n !== me.cur.at) go(+n) };
-$('resume').onclick = () => { wake(); show('test'); pair() };
+$('resume').onclick = () => { wake(); if (me.cur?.type === 'mos') { show('mos'); renderMos() } else { show('test'); pair() } };
 $('see').onclick = () => $('toResults').click();
-$('vol').onclick = () => { if (D) play('volume', D.sets[(mine()[0] || tasks()[0]).from][0][1]) };
+$('vol').onclick = () => { if (D) { const clip = mosPool()[0]?.clip || D.sets[(mine()[0] || tasks()[0]).from][0][1]; play('volume', clip) } };
 
 /* Results, for editors: the answer key sits behind a read rule, so nobody else can load it */
-let docs, key, asr, buildKey, login, vault; // login: only outside claude.ai, where the admin signs in by username. vault: the database as the admin sees it
+let docs, key, asr, buildKey, login, vault;
 $('toResults').onclick = async () => {
   show('results'); if (key) return results();
   $('admin').value ||= me.name; $('lockMsg').textContent = 'Checking the lock';
@@ -240,8 +429,6 @@ $('toResults').onclick = async () => {
     $('lockMsg').textContent = fresh ? (login ? 'This is set up once, and becomes the only login. ' : '') + 'The password encrypts the answer key. Nobody can look it up later, so keep it somewhere safe.' : ''; $('reveal').disabled = false;
   } catch { $('lockMsg').textContent = 'The dashboard could not be reached. Reload to try again.' }
 };
-/* data/box.json holds the answer key and transcripts, encrypted. Its secret sits in the database, itself encrypted
-   with the admin's password (PBKDF2, AES-GCM) once one is chosen. The password is never stored. */
 let fresh = false;
 const derive = async (pw, salt) => crypto.subtle.deriveKey({ name: 'PBKDF2', hash: 'SHA-256', iterations: 600000, salt }, await crypto.subtle.importKey('raw', new TextEncoder().encode(pw), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
 async function seal(pw, secret) {
@@ -254,9 +441,7 @@ async function openBox(secret, box) {
   const zip = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(box.iv) }, await aes(secret), unb64(box.data));
   return new Response(new Blob([zip]).stream().pipeThrough(new DecompressionStream('gzip'))).json();
 }
-/* data/kits.json holds the answers of tasks loaded by tools/kit.py, locked with a key of their own. The admin pastes it once.
-   It is then kept, encrypted with the build key, in the database if its rules allow that and otherwise in this browser. */
-const KITS = 'tts-kits-key'; let kits = null; // the locked box, while its key is still missing
+const KITS = 'tts-kits-key'; let kits = null;
 async function openKits(pasted) {
   const tries = pasted ? [pasted] : [], unwrap = async w => new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: unb64(w.iv) }, await aes(buildKey), unb64(w.data)));
   if (!pasted) {
@@ -287,10 +472,9 @@ $('lock').onsubmit = async e => {
     fresh = false; $('pw2Box').hidden = true; $('pw2').required = false;
     const [l, m] = await Promise.all(['lock', 'main'].map(x => vault.doc('key/' + x).get()));
     let secret;
-    if (l.exists) { 
+    if (l.exists) {
       try { secret = await unseal(pw, l.data()) } catch {
         if (!login) return say('That password does not match.');
-        // Logged in, but the key was locked with an earlier password. Ask for it once, then lock it with this one.
         if (!$('old').value) { $('oldBox').hidden = false; $('old').focus(); return say('You are logged in. The answer key is still locked with the password you chose on the claude.ai dashboard. Enter it once, and from then on this login is enough.') }
         try { secret = await unseal($('old').value, l.data()) } catch { return say('The earlier password does not match.') }
         await vault.doc('key/lock').set(await seal(pw, secret));
@@ -299,18 +483,25 @@ $('lock').onsubmit = async e => {
     else if (m.exists) { secret = m.data().box; await vault.doc('key/lock').set(await seal(pw, secret)); await vault.doc('key/main').delete() }
     else return say('The answer key has not been loaded yet.');
     ({ key, asr } = await openBox(secret, await (await fetch('data/box.json')).json())); buildKey = secret;
-    if (Object.keys(D.texts).some(i => i.startsWith('kit-'))) { kits = await (await fetch('data/kits.json', { cache: 'no-cache' })).json(); await openKits() }
+    if (Object.keys(D.texts).some(i => i.startsWith('kit-')) || D.mos) { kits = await (await fetch('data/kits.json', { cache: 'no-cache' })).json(); await openKits() }
   } catch { return say('The dashboard could not be opened. Try again.') }
   $('pw').value = $('pw2').value = $('old').value = '';
   const who = low($('admin').value); if (who && !me.revealed.includes(who)) me.revealed.push(who); for (const s of [me.cur, ...Object.values(me.sessions)]) if (s && !s.done && s.blind == null && low(s.name) === who) s.blind = s.ans.length; keep(); if (me.cur) save(); results();
 };
 $('refresh').onclick = () => results();
 document.querySelectorAll('.back').forEach(b => b.onclick = () => { show('intro'); canStart() });
-// People can write anything into their own document, so keep only what the test could have produced.
 function tidy(sessions) {
   const text = (x, n) => typeof x === 'string' ? x.slice(0, n) : '', of = (x, list) => list.includes(x) ? x : '', faults = x => Array.isArray(x) ? Object.keys(FAULTS).filter(k => x.includes(k)) : [], out = {};
   for (const [sid, s] of Object.entries(sessions || {})) {
     if (!Array.isArray(s?.ans)) continue;
+    if (s.type === 'mos') {
+      const seen = new Set(), ans = s.ans.filter(t => {
+        if (typeof t?.c !== 'string' || ![1, 2, 3, 4, 5].includes(t.r) || seen.has(t.c)) return false;
+        seen.add(t.c); return true;
+      }).slice(0, 64).map(t => ({ c: t.c, r: t.r, plays: t.plays > 0 && t.plays < 1000 ? t.plays : null, ms: t.ms > 0 && t.ms < 1e9 ? t.ms : null }));
+      out[sid] = { type: 'mos', lang: text(s.lang, 10) || 'am', name: text(s.name, 60), started: text(s.started, 40), done: s.done ? 'yes' : null, after: !!s.after, ans };
+      continue;
+    }
     const seen = new Set(), ans = s.ans.filter(t => {
       if (typeof t?.a !== 'string' || typeof t.b !== 'string' || ![-2, -1, 0, 1, 2].includes(t.p) || seen.has(t.a + t.b)) return false;
       seen.add(t.a + t.b); const A = key.clips[t.a], B = key.clips[t.b]; return !A || !B || A[1] === B[1];
@@ -323,7 +514,6 @@ async function results() {
   $('gate').hidden = true; $('open').hidden = false; $('kits').hidden = !kits; $('verdict').textContent = 'Reading the answers';
   try {
     const v = await vault.collection('votes').limit(1000).get(); docs = v.docs.map(d => ({ id: d.id, sessions: tidy(d.data().sessions) }));
-    // The same set can arrive twice, saved and as a pasted code. Keep the fuller copy.
     const best = {}; for (const d of docs) for (const [sid, s] of Object.entries(d.sessions || {})) if (!best[sid] || s.ans.length > best[sid].n) best[sid] = { id: d.id, n: s.ans.length };
     for (const d of docs) d.sessions = Object.fromEntries(Object.entries(d.sessions || {}).filter(([sid]) => best[sid].id === d.id));
   } catch { $('verdict').textContent = 'The answers could not be read. Reload to try again.'; return }
@@ -339,7 +529,6 @@ $('view').addEventListener('click', async e => {
   } catch { bad++ }
   const said = `${ok} added` + (bad ? `, ${bad} not readable` : ''); if (ok) await results(); if ($('addMsg')) $('addMsg').textContent = said;
 });
-// A file where the browser allows it. Inside claude.ai downloads are blocked, so the text is copied instead.
 async function hand(button, name, head, rows) {
   const cell = v => { v = Array.isArray(v) ? v.join(' ') : String(v ?? ''); if (/^[=+@-]/.test(v) && isNaN(v)) v = "'" + v; return /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v };
   const text = [head, ...rows].map(r => r.map(cell).join(',')).join('\n'), label = button.dataset.label ||= button.textContent;
@@ -348,22 +537,23 @@ async function hand(button, name, head, rows) {
   setTimeout(() => { button.textContent = label }, 2500);
 }
 $('view').addEventListener('click', async e => {
-  const l = e.target.dataset.invite, own = l && tasks().filter(t => tongue(t) === l), n = LANGS[l] || l;
-  const text = l ? `Hello! Please help with a short ${n} listening test. You hear two voices read the same sentence and choose the one that sounds more natural. It takes about ${sum(own, minutes)} minutes, you can stop and come back, and headphones are best. It is for people who speak ${n} well.\n${location.origin}${location.pathname}${langs().length > 1 ? '?lang=' + l : ''}` : e.target.id === 'buildKey' ? buildKey : '';
+  const l = e.target.dataset.invite, own = l && tasks().filter(t => tongue(t) === l), n = LANGS[l] || l, mCnt = l ? mosPool(l).length : 0;
+  const mins = l ? sum(own, minutes) + (mCnt ? 1 : 0) : 0;
+  const text = l ? `Hello! Please help with our ${n} Voice Test (takes about ${mins} minutes, headphones recommended, nothing is recorded):\n${location.origin}${location.pathname}${langs().length > 1 ? '?lang=' + l : ''}\n\nHow it works:\n1. Enter any unique username and tap Start.\n2. ${mCnt ? `Part 1: rate ${mCnt} short voices (1–5). Part 2: compare A vs. B voice pairs and pick the more natural one.` : 'Listen to A and B voice pairs and pick the one that sounds more natural.'}\n3. Your answers save automatically online — you can pause and come back anytime with the same username.` : e.target.id === 'buildKey' ? buildKey : '';
   if (!text) return;
   try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied' } catch { e.target.textContent = 'Copying was blocked' }
 });
-// Three files: every answer, the figures for the paper, and what is behind each clip.
 document.addEventListener('click', e => {
   const k = e.target.dataset?.csv; if (!k || $('results').hidden) return;
   const day = new Date().toLocaleDateString('sv');
-  hand(e.target, { answers: `answers-${day}.csv`, results: `results-${day}.csv`, clips: 'audio-list.csv' }[k], ...{ answers: dash.answerTable, results: dash.resultTable, clips: dash.clipTable }[k]());
+  hand(e.target, { answers: `answers-${day}.csv`, results: `results-${day}.csv`, mos: `mos-${day}.csv`, clips: 'audio-list.csv' }[k], ...{ answers: dash.answerTable, results: dash.resultTable, mos: dash.mosTable, clips: dash.clipTable }[k]());
 });
 
 /* Boot */
-const valid = s => !!D.sets[s.set] && s.ans.every(x => D.sets[s.set].some(t => x.a === t[1] && x.b === t[2]));
+const valid = s => s?.type === 'mos'
+  ? (Array.isArray(s.ans) && mosPool(s.lang || 'am').length > 0 && s.ans.every(x => mosPool(s.lang || 'am').some(m => m.clip === x.c)))
+  : (!!D.sets[s.set] && s.ans.every(x => D.sets[s.set].some(t => x.a === t[1] && x.b === t[2])));
 $('name').value = me.name;
-for (const n of ['level', 'gear']) { const x = document.querySelector(`input[name=${n}][value="${me[n]}"]`); if (x) x.checked = true }
 const booted = fetch('data/trials.json').then(r => r.json()).then(d => {
   D = d; const asked = new URLSearchParams(location.search).get('lang'), all = langs();
   if (all.length === 1 || all.includes(asked)) setLang(all.length === 1 ? all[0] : asked); else if (!all.includes(me.lang)) me.lang = '';

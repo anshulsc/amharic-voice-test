@@ -19,7 +19,7 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
   const named = t => langs().length > 1 && !t.models ? LANGS[tongue(t)] || tongue(t) : ''; // the language, where there are several
   const title = t => (named(t) && named(t) + ': ') + (modelsIn(t).map(m => key.names[m] || m).join(' vs ') || 'key missing'), titleHtml = t => (modelsIn(t).map(m => dot(m) + label(m)).join(' <span class="mut">vs</span> ') || 'Key missing') + (named(t) && ` <span class="mut">(${esc(named(t))})</span>`);
   const plain = id => { const t = tasks().find(t => t.id === id); return t ? title(t) : 'Earlier sets' };
-  let docs, counted, byTask, chosen, everybody, key, asr, R, G, models, mounted = false;
+  let docs, counted, byTask, chosen, everybody, key, asr, R, G, M, Mall, models, mounted = false;
 
   // A model keeps its colour in every view, whatever is filtered or ranked.
   // Models that meet in a task never share a colour, however many models there are.
@@ -140,9 +140,11 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
 
   const V = {
     overview() {
-      if (!R.rows.length) return everybody.people.length ? figures(R.rows, R.all) + `<div class="grid">${panel('What to do next', '', advice(), true)}</div>` + empty('No comparisons match these filters.') : empty( 'No answers yet. Send the invitation, and listeners will appear here.') + `<div class="grid">${panel('What to do next', '', advice(), true)}</div>`;
+      const mosCard = mosPanel();
+      if (!R.rows.length) return (everybody.people.length ? figures(R.rows, R.all) : empty('No A/B answers yet. Send the invitation, and listeners will appear here.')) + `<div class="grid">${mosCard}${panel('What to do next', '', advice(), true)}</div>` + (everybody.people.length ? empty('No A/B comparisons match these filters.') : '');
       const clearer = R.rows.map(r => { const c = key.current[r.sentence], x = asr.clips[c?.[r.a]], y = asr.clips[c?.[r.b]]; return x && y && r.p ? Math.sign(x.w[0] - y.w[0]) * Math.sign(r.p) : 0 }).filter(Boolean), clear = clearer.filter(x => x > 0).length;
       return figures(R.rows, R.all) + `<div class="grid">` +
+        mosCard +
         (several() && !S.task && !S.who ? panel('Results by task', 'Each task is judged on its own. Intervals are widened for the number of tasks.', taskTable(), true) : '') +
         (!linked() ? '' : panel('How often each model is preferred', `Chance of being chosen over another model. The dashed line is an even match.${R.enough ? ' The band is the 95% interval.' : ''}`, R.ranking.map(x => `<div class="rank"><b>${dot(x.id)}${label(x.id)}</b><output>${pct(x.share)}</output><div class="track" ${tip(`${key.names[x.id]}: ${pct(x.share)}${x.ci ? `, 95% interval ${pct(x.ci[0])} to ${pct(x.ci[1])}` : ''}`)}>${x.ci ? `<i style="${hue(x.id)};left:${100 * x.ci[0]}%;width:${100 * (x.ci[1] - x.ci[0])}%"></i>` : ''}<u style="${hue(x.id)};left:${100 * x.share}%"></u></div></div>`).join(''))) +
         panel('How strong the preference is', 'Every answer, from one end of the scale to the other.', R.pairs.map(split5).join(''), several() && !S.task) +
@@ -159,11 +161,15 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
 
     listeners() {
       if (S.who) return person();
-      const by = Object.groupBy(everybody.people, p => p.who), n = Object.keys(by).length, off = gone();
+      const by = Object.groupBy(everybody.people, p => p.who);
+      for (const p of (Mall?.people || [])) if (!by[p.who]) by[p.who] = [];
+      const n = Object.keys(by).length, off = [...Object.keys(by)].filter(w => out.has(w)).length;
       if (!n) return empty('Nobody has started yet.');
-      return `<div class="grid">` + panel('Everyone who has listened', 'Untick anyone whose answers you do not want, such as your own trial runs. They leave every result and export, but nothing is deleted and you can tick them again. Choose a name to see that person alone.', `<p class="row pick"><b>${n - off} of ${n} included</b><button data-all="in" ${off ? '' : 'disabled'}>Include everyone</button><button data-all="out" ${off === n ? 'disabled' : ''}>Untick everyone</button></p>` + legend() + `<div class="ppl">${Object.entries(by).map(([who, sets]) => {
+      return `<div class="grid">` + panel('Everyone who has listened', 'Untick anyone whose answers you do not want, such as your own trial runs. They leave every result and export, but nothing is deleted and you can tick them again. Choose a name to see that person alone.', `<p class="row pick"><b>${n - off} of ${n} included</b><button data-all="in" ${off ? '' : 'disabled'}>Include everyone</button><button data-all="out" ${off === n ? '' : 'disabled'}>Untick everyone</button></p>` + legend() + `<div class="ppl">${Object.entries(by).map(([who, sets]) => {
+        const ms = (Mall?.people || []).filter(p => p.who === who), whoName = sets[0]?.name || ms[0]?.name || 'No name';
         const all = everybody.all.filter(a => a.listener === who), rows = all.filter(a => a.type === 'pair'), rep = all.filter(a => a.type === 'repeat'), checks = sets.reduce((n, s) => n + s.checks, 0), t = med(rows.map(r => r.ms).filter(Boolean));
-        return `<div class="prow ${out.has(who) ? 'off' : ''}"><input type="checkbox" data-in="${esc(who)}" ${out.has(who) ? '' : 'checked'} aria-label="Include ${esc(sets[0].name || 'No name')} in the results"><div><button class="text name" data-who="${esc(who)}">${esc(sets[0].name || 'No name')}</button><small>${esc(cap(sets[0].level))}, ${esc(sets[0].gear || 'device not given')}</small></div><div>${progress(sets)}</div><div>${share(rows)}</div><small>${t ? `${Math.round(t / 1000)} s a pair<br>` : ''}${checks ? `${sets.every(s => s.passed) ? 'Passed' : 'Failed one of'} ${many(checks, 'hidden check')}` : 'No hidden check yet'}${rep.length ? `, repeats ${rep.filter(a => a.same).length} of ${rep.length}` : ''}</small><span class="state ${!out.has(who) && sets.some(s => s.why === 'kept') ? 'yes' : ''}">${out.has(who) ? 'Left out by you' : [...new Set(sets.map(s => WHY[s.why]))].join(', ')}</span></div>` }).join('')}</div>`, true) + panel('Sets started each day', '', activity(), true) + '</div>';
+        const mosInfo = ms.length ? `MOS: ${ms.map(x => `${x.answers}/${(D().mos?.[x.lang] || []).length} (${x.lang})`).join(', ')}` : '';
+        return `<div class="prow ${out.has(who) ? 'off' : ''}"><input type="checkbox" data-in="${esc(who)}" ${out.has(who) ? '' : 'checked'} aria-label="Include ${esc(whoName)} in the results"><div><button class="text name" data-who="${esc(who)}">${esc(whoName)}</button><small>${sets[0] ? `${esc(cap(sets[0].level || 'native'))}, ${esc(sets[0].gear || 'headphones')}` : 'MOS only'}${mosInfo ? ` · ${esc(mosInfo)}` : ''}</small></div><div>${sets.length ? progress(sets) : `<small>${esc(mosInfo)}</small>`}</div><div>${share(rows)}</div><small>${t ? `${Math.round(t / 1000)} s a pair<br>` : ''}${checks ? `${sets.every(s => s.passed) ? 'Passed' : 'Failed one of'} ${many(checks, 'hidden check')}` : sets.length ? 'No hidden check yet' : 'Part 1 MOS'}${rep.length ? `, repeats ${rep.filter(a => a.same).length} of ${rep.length}` : ''}</small><span class="state ${!out.has(who) && (sets.some(s => s.why === 'kept') || ms.length) ? 'yes' : ''}">${out.has(who) ? 'Left out by you' : sets.length ? [...new Set(sets.map(s => WHY[s.why]))].join(', ') : 'MOS counted'}</span></div>` }).join('')}</div>`, true) + panel('Sets started each day', '', activity(), true) + '</div>';
     },
 
     clarity() {
@@ -244,6 +250,30 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
       })];
   }
   // Which model, voice and sentence is behind every file in audio/. Only made here, after the dashboard is unlocked.
+  function mosPanel() {
+    if (!key?.mos || !Object.keys(key.mos).length) return '';
+    const blocks = Object.values(M?.byLang || {}).filter(b => b.ratings > 0);
+    if (!blocks.length) return panel('Part 1: Single-voice MOS (1–5) & UTMOS22 vs. Native-SQUIM correlation', 'No Part 1 MOS ratings yet. Ratings appear here automatically once listeners complete Part 1.', '', true);
+    const fmt = (v, d = 2) => v == null || isNaN(v) ? '–' : v.toFixed(d);
+    const body = blocks.map(b => {
+      const c = b.corr;
+      const corrLine = `<p class="small"><b>${esc(LANGS[b.lang] || b.lang)}</b> (${many(b.listeners, 'listener')}, ${many(b.ratings, 'rating')} across ${b.clips.length} clips): ` +
+        `Human MOS vs. <b>Native-SQUIM</b>: Spearman ρ = <b>${fmt(c.squim_spearman, 3)}</b>, Pearson r = <b>${fmt(c.squim_pearson, 3)}</b> · ` +
+        `Human MOS vs. <b>UTMOS22</b>: Spearman ρ = <b>${fmt(c.utmos_spearman, 3)}</b>, Pearson r = <b>${fmt(c.utmos_pearson, 3)}</b></p>`;
+      return corrLine + table(
+        ['System', 'Human MOS (1–5)', '95% CI', 'UTMOS22', 'Native-SQUIM', 'Ratings'],
+        b.systems.map(s => [s.name, fmt(s.mean, 2), s.ci ? `${fmt(s.ci[0], 2)}–${fmt(s.ci[1], 2)}` : 'Needs ≥3 listeners', fmt(s.utmos22, 2), fmt(s.squim, 2), s.n])
+      );
+    }).join('<br>');
+    return panel('Part 1: Single-voice MOS (1–5) & UTMOS22 vs. Native-SQUIM correlation', 'Direct human naturalness ratings on matched studio human + TTS clips. Correlations are clip-level between mean human MOS and each automated judge.', body + '<p class="row" style="margin-top:12px"><button data-csv="mos">MOS (CSV)</button></p>', true);
+  }
+  function mosTable() {
+    const src = S.who ? analyseMos(docs, key, { everything: true, reps: 0, who: S.who }) : M || { rows: [] };
+    return [
+      ['language', 'listener', 'session', 'started', 'finished', 'clip_id', 'system', 'system_name', 'source_id', 'human_mos', 'utmos22_mos', 'native_squim_mos', 'plays', 'seconds'],
+      src.rows.map(r => [LANGS[r.lang] || r.lang, r.name, r.session, r.started, r.done ? 'yes' : 'no', r.clip, r.system, r.system_name, r.source_id, r.r, r.utmos22 ?? '', r.squim ?? '', r.plays ?? '', r.ms ? (r.ms / 1000).toFixed(1) : '']),
+    ];
+  }
   function clipTable() {
     const now = new Set(Object.values(key.current).flatMap(Object.values));
     return [['file', 'model', 'in_ranking', 'voice', 'kind', 'word_errors', 'words', 'sentence_id', 'sentence', 'english'], Object.entries(key.clips).map(([c, [m, i]]) => [`audio/${c}.mp3`, m === '!' ? 'deliberately broken' : key.names[m] || m, now.has(c) ? 'yes' : 'no', key.voices[i], key.cats[i], asr.clips[c]?.w[0] ?? '', asr.clips[c]?.w[1] ?? '', i, D().texts[i], D().en[i]]).sort((x, y) => (x[7] + x[1] < y[7] + y[1] ? -1 : 1))];
@@ -265,7 +295,10 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
   // One listener: every answer in the order it was given, hidden checks and repeats included.
   function person() {
     const all = R.all, sets = R.people, what = a => a.type === 'check' ? `Hidden check, ${a.ok ? 'passed' : 'failed'}` : a.p === 0 ? 'No difference' : `${key.names[winner(a)]} ${Math.abs(a.p) === 2 ? 'much' : 'slightly'} better`;
-    return figures(R.rows, all) + '<div class="grid">' + panel('Every answer in order', 'Colour shows the model chosen, paler when only slightly better. Grey is no difference. A tick or cross is a hidden check. A ring is a repeated pair.', legend() + sets.map((s, k) => `<div class="strip">${all.filter(a => a.session === s.session).map(a => `<a href="#ans-${k}-${a.at}" data-go="ans-${k}-${a.at}" class="${a.type} ${Math.abs(a.p) === 1 ? 'slight' : ''}" style="${a.type === 'check' || !a.p ? '--c:var(--none)' : hue(winner(a))}" ${tip(`${a.at + 1}. ${what(a)}`)} aria-label="${esc(`Answer ${a.at + 1}: ${what(a)}`)}">${a.type === 'check' ? (a.ok ? '✓' : '✕') : ''}</a>`).join('')}</div>`).join(''), true) +
+    const mrows = (Mall?.rows || []).filter(r => r.listener === S.who);
+    const mosBox = mrows.length ? panel('Part 1: Single-voice MOS (1–5)', '', table(['Language', 'System', 'Rating (1–5)', 'UTMOS22', 'Native-SQUIM', 'Seconds'], mrows.map(r => [LANGS[r.lang] || r.lang, r.system_name, r.r, r.utmos22 ?? '', r.squim ?? '', r.ms ? (r.ms / 1000).toFixed(1) : ''])), true) : '';
+    if (!sets.length) return '<div class="grid">' + (mosBox || empty('No answers yet.')) + '</div>';
+    return figures(R.rows, all) + '<div class="grid">' + mosBox + panel('Every answer in order', 'Colour shows the model chosen, paler when only slightly better. Grey is no difference. A tick or cross is a hidden check. A ring is a repeated pair.', legend() + sets.map((s, k) => `<div class="strip">${all.filter(a => a.session === s.session).map(a => `<a href="#ans-${k}-${a.at}" data-go="ans-${k}-${a.at}" class="${a.type} ${Math.abs(a.p) === 1 ? 'slight' : ''}" style="${a.type === 'check' || !a.p ? '--c:var(--none)' : hue(winner(a))}" ${tip(`${a.at + 1}. ${what(a)}`)} aria-label="${esc(`Answer ${a.at + 1}: ${what(a)}`)}">${a.type === 'check' ? (a.ok ? '✓' : '✕') : ''}</a>`).join('')}</div>`).join(''), true) +
       (R.rows.length ? panel('What this person prefers', '', legend() + shareRows(groupsOf(R.rows)), true) : '') +
       panel('Answers in full', '', sets.map((s, k) => all.filter(a => a.session === s.session).map(a => `<details id="ans-${k}-${a.at}" class="ans"><summary><span><span class="t">${esc(D().texts[a.sentence] || a.sentence)}</span><small>${a.at + 1}. ${esc(what(a))}${a.type === 'repeat' ? `, repeat, ${a.same ? 'same answer as before' : 'different from before'}` : ''}${a.ms ? `, ${Math.round(a.ms / 1000)} s` : ''}${a.na || a.nb || a.ta.length || a.tb.length ? ', with feedback' : ''}</small></span></summary><div class="body">${head(a.sentence)}<p>Said: ${CHOICE[a.p + 2]}</p>${[['A', a.a, a.ca, a.ta, a.na], ['B', a.b, a.cb, a.tb, a.nb]].map(([side, m, c, t, n]) => m === '!' ? `<div class="clip"><button data-c="${esc(c)}" data-i="${esc(a.sentence)}">Play</button><div><p><b>Deliberately broken clip</b> <span class="small mut">${side}</span></p></div></div>` : clipBox(m, c, a.sentence, side, t.length || n ? `<p class="small">${esc([...t.map(x => FAULTS[x] || x), n].filter(Boolean).join('. '))}</p>` : '')).join('')}</div></details>`).join('')).join('') || empty('No answers yet.'), true) + '</div>';
   }
@@ -275,13 +308,15 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
     if (S.task && S.task !== 'old' && !tasks().some(t => t.id === S.task)) S.task = '';
     counted = docs.map(d => ({ ...d, sessions: Object.fromEntries(Object.entries(d.sessions || {}).filter(([, s]) => !out.has(whoIs(d, s)))) }));
     everybody = analyse(docs, key, { only, reps: 0 }); // for the list of listeners, unticked ones included
+    M = analyseMos(counted, key, { everything: !!S.use, who: S.who || null, rand: seed() });
+    Mall = analyseMos(docs, key, { everything: true, reps: 0 });
     chosen = inTask(counted, S.task);
     const tests = tasks().length;
     G = analyse(chosen, key, { only, tests, rand: seed() });
     // Until something counts, open on everything rather than on an empty page.
     if (S.use === null) S.use = !G.rows.length && G.all.length ? 'all' : '';
     const everyone = analyse(chosen, key, { only, tests, everything: true, rand: seed() });
-    if (S.who && !everybody.people.some(p => p.who === S.who)) S.who = '';
+    if (S.who && !everybody.people.some(p => p.who === S.who) && !Mall.people.some(p => p.who === S.who)) S.who = '';
     R = S.who ? analyse(inTask(docs, S.task), key, { only, everything: true, who: S.who }) : S.use ? everyone : G;
     // The models of the tasks shown, those in the answers, and new ones that no task has used yet.
     const known = [...tasks(), ...shelf()].flatMap(modelsIn), here = new Set([...(tasks().find(t => t.id === S.task) ? modelsIn(tasks().find(t => t.id === S.task)) : S.task ? [] : tasks().flatMap(modelsIn)), ...R.rows.flatMap(r => [r.a, r.b])]);
@@ -296,9 +331,11 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
   function heading() {
     const r = R.ranking, p = R.people;
     if (S.who) {
-      const s = p[0], t = tally(R.rows), top = models.reduce((x, m) => t[m].w > t[x].w ? m : x), even = models.every(m => t[m].w === t[top].w);
-      $('verdict').textContent = s.name || 'No name';
-      return $('basis').textContent = `${cap(s.level)}, ${s.gear || 'device not given'}. ${many(p.reduce((n, x) => n + x.answers, 0), 'answer')} in ${many(p.length, 'set')}. ${R.rows.length ? even ? 'No preference so far.' : `Prefers ${key.names[top]}, ${+t[top].w.toFixed(1)} of ${t[top].n}.` : 'No comparisons match these filters.'} In the group result: ${out.has(S.who) ? 'left out by you' : [...new Set(p.map(x => WHY[x.why]))].join(', ').toLowerCase()}.`;
+      const s = p[0], ms = Mall.people.filter(x => x.who === S.who);
+      $('verdict').textContent = s?.name || ms[0]?.name || 'No name';
+      if (!s) return $('basis').textContent = `Part 1 MOS only (${ms.reduce((n, x) => n + x.answers, 0)} ratings). In the group result: ${out.has(S.who) ? 'left out by you' : 'counted'}.`;
+      const t = tally(R.rows), top = models.reduce((x, m) => t[m].w > t[x].w ? m : x), even = models.every(m => t[m].w === t[top].w);
+      return $('basis').textContent = `${cap(s.level || 'native')}, ${s.gear || 'headphones'}. ${many(p.reduce((n, x) => n + x.answers, 0), 'answer')} in ${many(p.length, 'set')}. ${R.rows.length ? even ? 'No preference so far.' : `Prefers ${key.names[top]}, ${+t[top].w.toFixed(1)} of ${t[top].n}.` : 'No comparisons match these filters.'} In the group result: ${out.has(S.who) ? 'left out by you' : [...new Set(p.map(x => WHY[x.why]))].join(', ').toLowerCase()}.`;
     }
     const part = [S.voice && `${S.voice} voice`, S.cat && `${S.cat} sentences`].filter(Boolean).join(', ');
     const won = byTask.filter(x => x.r.enough && x.r.best).length;
@@ -311,7 +348,8 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
     stop(); paint(); compute(); computeTasks(); heading();
     const opt = (id, list, v) => $(id).innerHTML = list.map(([a, b]) => `<option value="${esc(a)}" ${a === v ? 'selected' : ''}>${esc(b)}</option>`).join('');
     opt('fTask', [['', 'All tasks'], ...tasks().map(t => [t.id, title(t)]), ...(docs.some(d => Object.values(d.sessions).some(s => idOf(s.set) === 'old')) ? [['old', 'Earlier sets']] : [])], S.task); $('fTask').hidden = $('fTask').options.length < 3;
-    opt('fWho', [['', 'Everyone'], ...[...new Map(everybody.people.map(p => [p.who, (p.name || 'No name') + (out.has(p.who) ? ' (left out)' : '')]))]], S.who);
+    const whoMap = new Map([...everybody.people, ...(Mall?.people || [])].map(p => [p.who, (p.name || 'No name') + (out.has(p.who) ? ' (left out)' : '')]));
+    opt('fWho', [['', 'Everyone'], ...whoMap], S.who);
     opt('fUse', [['', 'Counted answers'], ['all', 'All answers']], S.who ? 'all' : S.use); $('fUse').disabled = !!S.who;
     opt('fVoice', [['', 'All voices'], ...[...new Set(Object.values(key.voices))].sort().map(v => [v, cap(v) + ' voice'])], S.voice);
     opt('fKind', [['', 'All kinds'], ...[...new Set(Object.keys(key.current).map(i => key.cats[i]))].map(k => [k, cap(k)])], S.cat);
@@ -337,7 +375,7 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
       leaveOut([w], !e.target.checked); draw();
       [...$('view').querySelectorAll('[data-in]')].find(x => x.dataset.in === w)?.focus({ preventScroll: true });
     });
-    $('view').addEventListener('click', e => { const a = e.target.dataset.all; if (a) { leaveOut(new Set(everybody.people.map(p => p.who)), a === 'out'); draw() } });
+    $('view').addEventListener('click', e => { const a = e.target.dataset.all; if (a) { leaveOut(new Set([...everybody.people.map(p => p.who), ...(Mall?.people || []).map(p => p.who)]), a === 'out'); draw() } });
     $('view').addEventListener('click', e => {
       const d = e.target.dataset, id = e.target.id;
       if (d.task) { S.task = d.task; S.view = 'overview'; draw(); $('open').scrollIntoView() }
@@ -352,5 +390,5 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
     for (const ev of ['pointerleave', 'focusout']) $('view').addEventListener(ev, () => box.hidden = true); addEventListener('scroll', () => box.hidden = true, { passive: true });
     mounted = true;
   }
-  return { show(d, k, a) { docs = d; key = k; asr = a; if (!mounted) mount(); draw() }, answerTable, resultTable, clipTable, playing: nowPlaying };
+  return { show(d, k, a) { docs = d; key = k; asr = a; if (!mounted) mount(); draw() }, answerTable, resultTable, mosTable, clipTable, playing: nowPlaying };
 }
