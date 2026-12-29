@@ -133,4 +133,31 @@ function wordErrors(asr, key, only = () => true, reps = 1000, rand = Math.random
     gap: s === best ? null : { by: rate(items, s) - rate(items, best), ci: ci(d => d[s] - d[best]) },
   })).sort((x, y) => x.wer - y.wer);
 }
-if (typeof module !== 'undefined') module.exports = { analyse, wordErrors, tQuantile, MIN_LISTENERS };
+
+// The figures a paper needs for one pair of models. rows: counted comparisons, from analyse.
+//   p: exact two-sided sign-flip test on the mean preference of each listener, so many answers by one person count once.
+//   binomial: exact two-sided test on single answers without ties. It treats them as independent, which they are not.
+//   alpha: Krippendorff's alpha, ordinal, on the five-point answers. Listeners who gave no answer to a clip pair are allowed.
+function paper(rows, x, y, rand = Math.random) {
+  const own = rows.filter(r => (r.a === x && r.b === y) || (r.a === y && r.b === x)).map(r => ({ who: r.listener, unit: [r.ca, r.cb].sort().join(), v: r.a === x ? -r.p : r.p })); // v above 0: x is better
+  const n = own.length, win = own.filter(r => r.v > 0).length, lose = own.filter(r => r.v < 0).length, k = win + lose;
+  const each = Object.values(Object.groupBy(own, r => r.who)).map(l => l.reduce((s, r) => s + Math.sign(r.v), 0) / l.length), m = each.length;
+  let binomial = null, p = null, alpha = null;
+  if (k) { let c = 2 ** -k, tail = 0; if (c > 0) { const lo = Math.min(win, lose); for (let i = 0; i <= lo; i++) { tail += c; c = c * (k - i) / (i + 1) } binomial = Math.min(1, 2 * tail) }
+    else { const lg = [0]; for (let i = 1; i <= k; i++) lg[i] = lg[i - 1] + Math.log(i); for (let i = 0; i <= Math.min(win, lose); i++) tail += Math.exp(lg[k] - lg[i] - lg[k - i] - k * Math.LN2); binomial = Math.min(1, 2 * tail) } }
+  if (m > 1) {
+    const real = Math.abs(each.reduce((s, e) => s + e, 0)) - 1e-9; let hit = 0;
+    if (m <= 16) { for (let i = 0; i < 2 ** m; i++) { let s = 0; for (let j = 0; j < m; j++) s += i >> j & 1 ? each[j] : -each[j]; if (Math.abs(s) >= real) hit++ } p = hit / 2 ** m }
+    else { const N = 50000; for (let i = 0; i < N; i++) { let s = 0; for (const e of each) s += rand() < .5 ? e : -e; if (Math.abs(s) >= real) hit++ } p = (hit + 1) / (N + 1) }
+  }
+  const O = Array.from({ length: 5 }, () => new Float64Array(5));
+  for (const u of Object.values(Object.groupBy(own, r => r.unit))) if (u.length > 1) u.forEach((a, i) => u.forEach((b, j) => { if (i !== j) O[a.v + 2][b.v + 2] += 1 / (u.length - 1) }));
+  const c = O.map(l => l.reduce((s, e) => s + e, 0)), all = c.reduce((s, e) => s + e, 0);
+  if (all > 1) {
+    const d = (i, j) => { const [a, b] = i < j ? [i, j] : [j, i]; let s = 0; for (let g = a; g <= b; g++) s += c[g]; return (s - (c[a] + c[b]) / 2) ** 2 };
+    let seen = 0, chance = 0; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) if (i !== j) { seen += O[i][j] * d(i, j); chance += c[i] * c[j] * d(i, j) }
+    if (chance) alpha = 1 - (all - 1) * seen / chance;
+  }
+  return { n, listeners: m, win, tie: n - k, lose, share: n ? (win + (n - k) / 2) / n : null, favour: each.filter(e => e > 0).length, p, binomial, alpha };
+}
+if (typeof module !== 'undefined') module.exports = { analyse, paper, wordErrors, tQuantile, MIN_LISTENERS };

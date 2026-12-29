@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Amharic voice blind test</title>
-<meta name="claude:search" content="A blind A/B listening test for Amharic text-to-speech. A listener hears two unlabelled voices read the same sentence, says which sounds more natural and can leave feedback on each. English translations sit under the sentences. A set is 34 pairs. A name field lets several people share a device. Editors get a password-locked dashboard with charts for the whole group or one listener, a playable audio library, word errors, transcripts and feedback.">
+<title>Voice listening test</title>
+<meta name="claude:search" content="A blind A/B listening test for Amharic and Afaan Oromo text-to-speech. A listener hears two unlabelled voices read the same sentence, says which sounds more natural and can leave feedback on each. English translations sit under the sentences. A name field lets several people share a device. Editors get a password-locked dashboard with charts for the whole group or one listener, a playable audio library, word errors, transcripts and feedback.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600&family=Noto+Serif+Ethiopic:wght@400;500&display=swap">
 <link rel="stylesheet" href="css/style.css">
@@ -11,11 +11,12 @@
 <main>
 <section id="intro">
   <h1>Which voice sounds more natural?</h1>
-  <ol id="how"><li><b>Listen</b><span>Two computer voices, A and B, read the same Amharic sentence.</span></li><li><b>Choose</b><span>Pick the one that sounds more like a real person speaking.</span></li><li><b>Go on</b><span>Press Next. Your answers save by themselves.</span></li></ol>
-  <p class="mut">Judge how natural the speech is, not whether you like the voice. There are <span id="size">34 pairs, about 12 minutes</span>. You can stop and come back on this device.</p>
+  <ol id="how"><li><b>Listen</b><span>Two computer voices, A and B, read <span id="sameLang">the same sentence</span>.</span></li><li><b>Choose</b><span>Pick the one that sounds more like a real person speaking.</span></li><li><b>Go on</b><span>Press Next. Your answers save by themselves.</span></li></ol>
+  <p class="mut">Judge how natural the speech is, not whether you like the voice. There are <span id="size">a few short tasks</span>. You can stop and come back on this device.</p>
   <div class="ask">
+    <fieldset id="f_lang" hidden><legend>The language you speak</legend><div class="pills" id="langs"></div></fieldset>
     <div id="who"><label for="name">Your name</label><input type="text" id="name" maxlength="60" autocomplete="name"></div>
-    <fieldset id="f_level"><legend>Your Amharic</legend><div class="pills">
+    <fieldset id="f_level"><legend id="levelQ">Your Amharic</legend><div class="pills">
       <label><input type="radio" name="level" id="lv1" value="native">Native speaker</label>
       <label><input type="radio" name="level" id="lv2" value="fluent">Fluent, not native</label>
       <label><input type="radio" name="level" id="lv3" value="some">Some or none</label></div></fieldset>
@@ -24,7 +25,7 @@
       <label><input type="radio" name="gear" id="g2" value="speakers">Computer speakers</label>
       <label><input type="radio" name="gear" id="g3" value="phone">Phone speaker</label></div></fieldset>
   </div>
-  <div class="row"><button class="go" id="start" disabled>Start</button><button id="vol">Test my sound</button><span class="mut small" id="need" role="status">Fill in all three to start.</span></div>
+  <div class="row"><button class="go" id="start" disabled>Start</button><button id="vol">Test my sound</button><span class="mut small" id="need" role="status">Answer everything above to start.</span></div>
 </section>
 
 <section id="hub" hidden>
@@ -70,7 +71,8 @@
     <p class="mut small" id="lockMsg" role="status"></p>
     <p class="row"><button class="go" id="reveal" form="lock" disabled>Open the dashboard</button><button class="back">Back to the test</button></p></div>
   <div id="open" hidden>
-    <div class="top"><button class="text back">Back to the test</button><span class="row"><button class="text" id="refresh">Refresh</button><button class="text" id="csv">Export answers</button><button class="text" id="clipCsv">Export audio list</button></span></div>
+    <div class="top"><button class="text back">Back to the test</button><span class="row"><button class="text" id="refresh">Refresh</button><button class="text" data-csv="answers">Answers (CSV)</button><button class="text" data-csv="results">Results (CSV)</button></span></div>
+    <form id="kits" hidden><label for="kitsKey">Key for the new tasks</label><p class="mut small">The new tasks have a key of their own, in the file private/kits-key.txt where they were made. Paste it here once.</p><div class="row"><input type="text" id="kitsKey" autocomplete="off" spellcheck="false" required><button class="go">Open them</button></div><p class="small" id="kitsMsg" role="status"></p></form>
     <h1 id="verdict"></h1><p id="basis" class="mut" role="status"></p>
     <div id="tabs" role="tablist" aria-label="Dashboard views"></div>
     <div id="filters"><select id="fTask" aria-label="Task"></select><select id="fWho" aria-label="Listener"></select><select id="fUse" aria-label="Which answers"></select><select id="fVoice" aria-label="Voice"></select><select id="fKind" aria-label="Kind of sentence"></select><button class="text" id="fClear" hidden>Clear filters</button></div>

@@ -29,6 +29,7 @@ SENTENCES, CHECKS, REPEATS, MAX_MODELS = 32, 2, 2, 6
 
 def base(item): return item.rsplit('.', 1)[0]
 def voice_of(item): return 'female' if 'female' in item.rsplit('.', 1)[-1] else 'male'
+def own(trials): return {i: t for i, t in trials['texts'].items() if not i.startswith('kit-')}  # sentences from tools/kit.py have their own key
 def short(item): return f'{base(item)}_{voice_of(item)}'
 
 
@@ -95,14 +96,14 @@ def write_sheet(trials):
     if SHEET.exists(): sys.exit(f'{SHEET} exists already. Move it away first to write a new one.')
     with open(SHEET, 'w', newline='', encoding='utf-8-sig') as f:
         w = csv.writer(f); w.writerow(['file', 'voice', 'kind', 'text', 'english'])
-        for item, text in trials['texts'].items(): w.writerow([short(item) + '.wav', voice_of(item), '', text, trials['en'][item]])
-    print(f'{SHEET}\n{len(trials["texts"])} rows. Synthesise "text" in the given voice, and save it as models/<Model name>/<file>.\nTo test new sentences, add rows.')
+        for item, text in own(trials).items(): w.writerow([short(item) + '.wav', voice_of(item), '', text, trials['en'][item]])
+    print(f'{SHEET}\n{len(own(trials))} rows. Synthesise "text" in the given voice, and save it as models/<Model name>/<file>.\nTo test new sentences, add rows.')
 
 
 def read_sheet(trials, key):
     """Rows for sentences the test does not have yet are added to it."""
     if not SHEET.exists(): return
-    known = {short(i): i for i in trials['texts']}
+    known = {short(i): i for i in own(trials)}
     with open(SHEET, newline='', encoding='utf-8-sig') as f:
         for n, row in enumerate(csv.DictReader(f), 2):
             stem, voice, text = Path(row.get('file') or '').stem, (row.get('voice') or '').strip().lower(), (row.get('text') or '').strip()
@@ -169,7 +170,7 @@ def main():
     secret, opened = get_secret(json.loads(BOX.read_text()))
     key = opened['key']
     read_sheet(trials, key)
-    files = {short(i): i for i in trials['texts']} | {i: i for i in trials['texts']}
+    files = {short(i): i for i in own(trials)} | {i: i for i in own(trials)}
     folders = sorted(d for d in MODELS.iterdir() if d.is_dir() and not d.name.startswith('.')) if MODELS.exists() else []
     if args.replace and not args.task: sys.exit('--replace needs at least one --task.')
     if not folders and not args.task: sys.exit('Nothing to add. Put clips in models/<Model name>/, named as in models/sentences.csv (made by --list).')
@@ -188,7 +189,7 @@ def main():
             if files[f.stem] in found: problems.append(f'{d.name}/{f.name}: second file for the same sentence'); continue
             found[files[f.stem]] = f
         if not found: problems.append(f'{d.name}: no clips')
-        elif len(found) < len(trials['texts']): print(f'Note: {d.name} has {len(found)} of {len(trials["texts"])} sentences. Only those are compared.')
+        elif len(found) < len(own(trials)): print(f'Note: {d.name} has {len(found)} of {len(own(trials))} sentences. Only those are compared.')
         for item, f in found.items():
             sid = by_name[d.name]
             clip = hmac.new(secret, f'{sid}|{item}|'.encode() + f.read_bytes(), hashlib.sha256).hexdigest()[:12]
@@ -220,7 +221,8 @@ def main():
     ready = [n for n, sid in by_name.items() if any(sid in c for c in key['current'].values())]
     pool = {i: c for i, c in key['current'].items() if i in broken and i in trials['texts']}
     start = trials.pop('from', 0)
-    tasks = [] if args.replace else trials.get('tasks') or [{'id': f's{start}', 'from': start, 'to': len(trials['sets'])}]
+    tasks = trials.get('tasks') or [{'id': f's{start}', 'from': start, 'to': len(trials['sets'])}]
+    if args.replace: trials['shelf'] = trials.get('shelf', []) + tasks; tasks = []  # the dashboard can bring them back
     for wanted in args.task:
         names = [n.strip() for n in wanted.split(',') if n.strip()]
         if len(set(names)) < 2 or len(set(names)) < len(names) or set(names) - set(ready):
@@ -241,4 +243,4 @@ def main():
     if not args.task: print('Then open the dashboard and go to Tasks, to choose which models are compared.')
 
 
-main()
+if __name__ == "__main__": main()
