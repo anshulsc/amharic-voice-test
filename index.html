@@ -4,75 +4,77 @@
 <meta name="claude:search" content="A blind listening test for Amharic and Afaan Oromo speech. Listeners enter a unique username, follow step-by-step instructions to rate single voices from 1 to 5, and compare A vs B voice pairs for naturalness. Answers save automatically to Firebase. Editors get a password-locked analytics dashboard with per-test and whole-test CSV, JSON and LaTeX exports.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&family=Noto+Serif+Ethiopic:wght@400;500&display=swap">
+<script>document.documentElement.dataset.theme = (() => { try { return localStorage.getItem('tts-theme') === 'dark' ? 'dark' : 'light' } catch { return 'light' } })()</script>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/dashboard.css">
 </head><body>
 <div id="banner" role="status" hidden></div>
+<header id="appbar"><button id="home" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.2 10 3l7 6.2V17h-4.6v-4.6H7.6V17H3z"/></svg>Home</button><span id="pos"></span><span id="saved" role="status"></span><button id="theme"></button></header>
 <main>
 <section id="intro">
   <h1 id="introTitle">Voice Listening Test</h1>
   <p class="native-sub" id="introNative"></p>
   <ol id="how">
-    <li><b>Enter a username</b><span>Pick any unique username (e.g. <code>dawit94</code>). No email or voice recording needed.</span></li>
-    <li><b>Listen &amp; rate</b><span>Use headphones in a quiet room. First rate single clips (1–5), then compare A vs. B pairs and pick the more human voice.</span></li>
-    <li><b>Auto-saved online</b><span>Every answer saves automatically. You can stop anytime and come back later with the same username.</span></li>
+    <li><b>Listen</b><span>Use headphones in a quiet room, and hear each clip to the end.</span></li>
+    <li><b>Choose</b><span>Rate one voice from 1 to 5, or pick the more natural of two.</span></li>
+    <li><b>Go on</b><span>Every answer saves by itself. Stop at any time and come back on this device.</span></li>
   </ol>
-  <p class="mut">Judge how natural and clear <span id="sameLang">each voice</span> sounds, not whether you like the speaker's topic. <span id="size"></span></p>
+  <p class="mut">Judge how natural <span id="sameLang">each voice</span> sounds, not whether you like the voice or the topic.</p>
   <div id="introPlan" class="plan-box" hidden></div>
   <div class="ask">
     <fieldset id="f_lang" hidden><legend>Choose your language</legend><div class="pills" id="langs"></div></fieldset>
     <div id="who">
       <label for="name" id="nameLabel">Choose a unique username</label>
       <input type="text" id="name" maxlength="60" placeholder="e.g. dawit94 or selam_aa" autocomplete="off" autocapitalize="none" spellcheck="false">
-      <p class="mut small" id="nameHint" style="margin:6px 0 0">Use at least 2 characters. Keep the same username if you pause and continue later.</p>
+      <p class="mut small" id="nameHint" style="margin:6px 0 0">At least 2 characters. Type the same one on this device to carry on later.</p>
     </div>
+    <fieldset id="f_level"><legend><span id="levelQ">How well do you speak it?</span> <span class="mut">(optional)</span></legend><div class="pills">
+      <label><input type="radio" name="level" value="native">Native speaker</label>
+      <label><input type="radio" name="level" value="fluent">Fluent, not native</label>
+      <label><input type="radio" name="level" value="some">Some or none</label></div></fieldset>
+    <fieldset id="f_gear"><legend>What are you listening on? <span class="mut">(optional)</span></legend><div class="pills">
+      <label><input type="radio" name="gear" value="headphones">Headphones</label>
+      <label><input type="radio" name="gear" value="speakers">Computer speakers</label>
+      <label><input type="radio" name="gear" value="phone">Phone speaker</label></div></fieldset>
   </div>
   <div class="row"><button class="go" id="start" disabled>Continue to Test Parts →</button><button id="vol">Test my sound</button><span class="mut small" id="need" role="status">Enter a unique username to start.</span></div>
 </section>
 
 <section id="hub" hidden>
   <h1 id="hubTitle">Your test parts</h1>
-  <div class="step-strip" aria-label="How to complete the test">
-    <div class="step-chip on"><b>1</b><span>Tap the highlighted <strong>Start</strong> button below</span></div>
-    <div class="step-chip"><b>2</b><span>Play each clip to the end, then choose your rating</span></div>
-    <div class="step-chip"><b>3</b><span>Every click saves automatically — pause anytime</span></div>
-  </div>
-  <p class="mut" id="hubGuide">Each part focuses on a slightly different aspect of speech quality. You can finish them in one sitting or come back later using your same username.</p>
+  <p id="hubSave" role="status"></p>
   <div class="tasklist"></div>
   <p class="row"><button id="hubOther">Switch username</button></p>
 </section>
 
-<section id="mos" hidden>
-  <div id="mtop"><span id="mpos"></span><span id="msaved" role="status"></span><button class="text" id="mhub">All parts</button><button class="text" id="mquit">Stop for now</button></div>
-  <div id="mbar"></div><p id="moverall" class="small mut" hidden></p>
-  <div class="step-strip live-steps" id="msteps">
-    <div class="step-chip" id="ms1"><b>1</b><span>Tap ▶ &amp; listen to the full clip</span></div>
-    <div class="step-chip" id="ms2"><b>2</b><span>Tap a rating from 1 to 5</span></div>
-    <div class="step-chip" id="ms3"><b>3</b><span>Tap Next clip (auto-saved)</span></div>
+<div id="work" hidden>
+<aside id="side" aria-label="Progress">
+  <div class="shead"><b id="sTitle"></b><span id="sCount"></span></div>
+  <div class="pbar"><i id="sBar"></i></div>
+  <div id="cells"></div>
+  <p class="skey"><span><i class="ok"></i>Done</span><span><i class="half"></i>Started</span><span><i></i>Not yet</span></p>
+  <div class="sidemore">
+    <h2>All parts</h2><div id="parts"></div>
+    <label class="check"><input type="checkbox" id="auto">Play the next one by itself</label>
+    <p id="keys"></p>
   </div>
-  <p class="part-guide" id="mguide"></p>
+</aside>
+<section id="mos" hidden>
+  <ol class="steps3" id="msteps"><li id="ms1">Listen</li><li id="ms2">Rate</li><li id="ms3">Next</li></ol>
   <div id="msay"><p id="mline" lang="am"></p></div>
   <div id="one"></div>
   <fieldset id="mscale"><legend id="mq">How natural and human-like does this voice sound?</legend><p class="q-native" id="mqNative"></p><div id="mopts"></div></fieldset>
-  <div class="foot"><button class="text" id="mprev">Back</button><p id="mhint" role="status"></p><button class="go" id="mnext">Play clip</button></div>
+  <div class="foot"><button id="mprev">Back</button><p id="mhint" role="status"></p><button class="go" id="mnext">Play clip</button></div>
 </section>
-
 <section id="test" hidden>
-  <div id="top"><span id="pos"></span><span id="saved" role="status"></span><button class="text" id="thub">All parts</button><button class="text" id="openMap">All pairs</button><button class="text" id="quit">Stop for now</button></div>
-  <div id="bar"></div><p id="overall" class="small mut" hidden></p>
-  <div class="step-strip live-steps" id="tsteps">
-    <div class="step-chip" id="ts1"><b>1</b><span>Listen to A, then B (B auto-plays)</span></div>
-    <div class="step-chip" id="ts2"><b>2</b><span>Pick the more natural voice</span></div>
-    <div class="step-chip" id="ts3"><b>3</b><span>Tap Next pair (auto-saved)</span></div>
-  </div>
-  <p class="part-guide" id="tguide"></p>
+  <ol class="steps3" id="tsteps"><li id="ts1">Listen to A and B</li><li id="ts2">Choose</li><li id="ts3">Next</li></ol>
   <div id="say"><p id="line" lang="am"></p><p id="en"></p></div>
   <div id="two"></div>
   <fieldset id="scale"><legend id="q">Which voice sounds more natural?</legend><p class="q-native" id="qNative"></p><div id="opts"></div></fieldset>
   <details id="fb"><summary>Add a comment on A or B (optional)</summary><div id="notes"></div></details>
-  <div class="foot"><button class="text" id="prev">Back</button><p id="hint" role="status"></p><button class="go" id="next">Next pair</button></div>
-  <dialog id="map" aria-labelledby="mapSum"><div class="maphead"><h2 id="mapSum"></h2><button id="closeMap">Close</button></div><p class="mut small">Filled pairs are done. You can go back and change any of them.</p><div id="cells"></div></dialog>
+  <div class="foot"><button id="prev">Back</button><p id="hint" role="status"></p><button class="go" id="next">Next pair</button></div>
 </section>
+</div>
 
 <section id="elsewhere" hidden>
   <h1>The test is open in another tab</h1>

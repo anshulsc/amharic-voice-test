@@ -103,3 +103,14 @@ out of the repository.
     python3 -m http.server
 
 Then open http://localhost:8000. Answers stay in your browser.
+
+## The listening page
+
+- **Side panel**: every clip or pair of the current part as a numbered square (filled is done, dashed is started). Choose any
+  square to go there. All parts are listed below it. On phones and tablets the squares are a strip above the sentence.
+- **Home** works from every screen and saves the answer on the screen first. Finished parts can be reviewed and changed.
+- **Light and dark**: light by default, and the choice is remembered on the device.
+- **Keys**: A and B or Space play, 1 to 5 choose, Enter goes on, the arrows move.
+- Listeners see the same neutral words for every comparison. The `title` and `desc` of a task are for the dashboard only,
+  because they would hint at the expected answer.
+- Language level and device are optional questions and stay empty when skipped. "Some or none" is left out of the results.

@@ -187,7 +187,7 @@ function analyseMos(docs, key, { everything = false, who: just = null, reps = 10
     if (s?.type !== 'mos' || !Array.isArray(s.ans)) continue;
     const who = `${doc.id}|${(s.name || '').trim().toLowerCase()}`;
     if (just && who !== just) continue;
-    const keep = everything || !s.after;
+    const keep = everything || (!s.after && s.level !== 'some');
     people.push({ who, session: sid, name: s.name || '', lang: s.lang || 'am', started: s.started || '', done: !!s.done, answers: s.ans.length, after: !!s.after });
     if (!keep) continue;
     const seen = new Set();
@@ -196,7 +196,7 @@ function analyseMos(docs, key, { everything = false, who: just = null, reps = 10
       seen.add(t.c);
       const m = meta[t.c]; if (!m) continue;
       rows.push({
-        listener: who, name: s.name || '', session: sid, started: s.started || '', done: !!s.done,
+        listener: who, name: s.name || '', level: s.level || '', gear: s.gear || '', session: sid, started: s.started || '', done: !!s.done,
         lang: m.lang || s.lang || 'am', clip: t.c, system: m.system, system_name: m.system_name || m.system,
         source_id: m.source_id || '', r: t.r, utmos22: m.utmos22, squim: m.squim,
         plays: t.plays || null, ms: t.ms || null,
