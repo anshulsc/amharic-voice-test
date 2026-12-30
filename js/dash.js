@@ -5,7 +5,7 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
   const many = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, med = v => { const s = [...v].sort((a, b) => a - b); return s.length ? s[s.length >> 1] : null };
   const WHY = { kept: 'Counted', open: 'No hidden check yet', failed: 'Failed a hidden check', notFluent: 'Not fluent', after: 'Knew the models' };
   const CHOICE = ['A much better', 'A slightly better', 'No difference', 'B slightly better', 'B much better'];
-  const VIEWS = { overview: 'Overview', tasks: 'Tasks', listeners: 'Listeners', audio: 'Audio', clarity: 'Clarity', feedback: 'Feedback', about: 'About' };
+  const VIEWS = { overview: 'Overview', exports: 'Export Center', tasks: 'Tests & Setup', listeners: 'Listeners', audio: 'Audio', clarity: 'Clarity', feedback: 'Feedback', about: 'About' };
   const S = { view: 'overview', lang: '', task: '', plan: null, note: '', who: '', use: null, voice: '', cat: '', sort: '', q: '' };
   // Listeners the admin has unticked, such as their own trial runs. Kept in this browser. Their answers are never deleted.
   const OUT = 'tts-dash-left-out';
@@ -19,7 +19,8 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
   const inTask = (list, id) => list.map(d => ({ ...d, sessions: Object.fromEntries(Object.entries(d.sessions).filter(([, s]) => !id || (s.type !== 'mos' && idOf(s.set) === id))) }));
   const modelsIn = t => t.models || [...new Set(D().sets.slice(t.from, t.to).flat().flatMap(([, a, b]) => [a, b]).map(c => key.clips[c]?.[0]).filter(m => m && m !== '!'))].sort((x, y) => Object.keys(key.names).indexOf(x) - Object.keys(key.names).indexOf(y));
   const named = t => langs().length > 1 && !t.models ? LANGS[tongue(t)] || tongue(t) : ''; // the language, where there are several
-  const title = t => (named(t) && named(t) + ': ') + (modelsIn(t).map(m => key.names[m] || m).join(' vs ') || 'key missing'), titleHtml = t => (modelsIn(t).map(m => dot(m) + label(m)).join(' <span class="mut">vs</span> ') || 'Key missing') + (named(t) && ` <span class="mut">(${esc(named(t))})</span>`);
+  const title = t => (named(t) ? named(t) + ' · ' : '') + (t.title ? t.title + ' — ' : '') + (modelsIn(t).map(m => key.names[m] || m).join(' vs ') || 'key missing');
+  const titleHtml = t => (named(t) ? `<span class="lang-tag">${esc(named(t))}</span>` : '') + (t.title ? `<span>${esc(t.title)}</span><small style="margin:3px 0 0;color:var(--ink)">` : '') + (modelsIn(t).map(m => dot(m) + label(m)).join(' <span class="mut">vs</span> ') || 'Key missing') + (t.title ? '</small>' : '');
   const plain = id => { const t = tasks().find(t => t.id === id); return t ? title(t) : 'Earlier sets' };
   let docs, counted, byTask, chosen, everybody, key, asr, R, G, M, Mall, models, mounted = false;
 
@@ -61,7 +62,17 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
   const setSize = (n = tasks()[0].from) => (D().sets[n] || D().sets[0]).length;
   function figures(rows, all) {
     const rep = all.filter(a => a.type === 'repeat'), agree = rep.filter(a => a.same).length, side = rows.filter(r => r.p), a = side.filter(r => r.p < 0).length, t = med(rows.map(r => r.ms).filter(Boolean)), done = R.people.filter(p => p.done).length;
-    return `<div class="figs">${S.who ? '' : figure(G.enough ? G.listeners : `${G.listeners}<em> of ${MIN_LISTENERS}</em>`, 'Listeners counted', G.enough ? `Enough, ${MIN_LISTENERS} are needed` : 'Needed for a verdict', meter(G.listeners, MIN_LISTENERS, `${G.listeners} of ${MIN_LISTENERS} listeners`))}${figure(rows.length, 'Comparisons', `${rows.filter(r => !r.p).length} said no difference`)}${figure(`${done}<em> of ${R.people.length}</em>`, 'Sets finished', new Set(tasks().filter(t => !S.task || t.id === S.task).map(t => setSize(t.from))).size > 1 ? 'One set for each task' : `${setSize(tasks().find(t => t.id === S.task)?.from)} pairs in a set`)}${figure(rep.length ? pct(agree / rep.length) : '–', 'Same answer on repeats', rep.length ? `${agree} of ${rep.length}` : 'None answered yet')}${figure(side.length ? pct(a / side.length) : '–', 'Chose side A', 'Should sit near 50%')}${figure(t ? Math.round(t / 1000) + ' s' : '–', 'Typical time per pair', '')}</div>`;
+    const mBlocks = Object.values(M?.byLang || {}).filter(b => !S.lang || b.lang === S.lang);
+    const mRatings = mBlocks.reduce((s, b) => s + b.ratings, 0), mListeners = new Set((M?.rows || []).filter(r => !S.lang || r.lang === S.lang).map(r => r.listener)).size;
+    const readyCount = byTask.filter(x => x.r.enough).length;
+    return `<div class="figs">` +
+      (S.who ? '' : figure(G.enough ? G.listeners : `${G.listeners}<em> of ${MIN_LISTENERS}</em>`, 'A/B Listeners', G.enough ? `Target met (≥${MIN_LISTENERS})` : `Need ${MIN_LISTENERS} for verdict`, meter(G.listeners, MIN_LISTENERS, `${G.listeners} of ${MIN_LISTENERS} listeners`))) +
+      figure(`${mListeners}<em> (${mRatings})</em>`, 'Part 1 MOS', mRatings ? `${many(mRatings, 'rating')} collected` : 'No ratings yet') +
+      figure(rows.length, 'A/B Comparisons', `${rows.filter(r => !r.p).length} ties · ${done}/${R.people.length} sets done`) +
+      figure(`${readyCount}<em> of ${byTask.length}</em>`, 'Tests Ready', byTask.length ? `At ≥${MIN_LISTENERS} listeners` : 'No tests') +
+      figure(rep.length ? pct(agree / rep.length) : '–', 'Repeat Consistency', rep.length ? `${agree} of ${rep.length} matched` : 'No repeats yet') +
+      figure(side.length ? pct(a / side.length) : '–', 'Side A Balance', t ? `Typical ${Math.round(t / 1000)}s / pair` : 'Target ~50%') +
+      `</div>`;
   }
   // What the person running the test should know or do next. Always about the whole group, whatever is filtered.
   function advice() {
@@ -82,8 +93,8 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
   }
   // One line for each task. Every task is judged alone, with intervals widened for the number of tasks.
   const taskTable = () => `<div>${byTask.map(({ t, r }) => {
-    const p = r.pairs.length === 1 ? r.pairs[0] : null, win = p?.clear ? `${dot(p.a)}${label(p.a)} sounds more natural` : r.pairs.length > 1 && r.best ? `${dot(r.ranking[0].id)}${label(r.ranking[0].id)} sounds the most natural` : r.enough ? 'No clear winner' : `${r.listeners} of ${MIN_LISTENERS} listeners`;
-    return `<div class="trow"><div><b>${titleHtml(t)}</b><small>${many(r.rows.length, 'comparison')}. ${r.used.finished} of ${many(r.people.length, 'set')} finished</small></div><div>${share(r.rows)}</div><div class="state ${p?.clear || r.best ? 'yes' : ''}">${win}${p?.ci ? `<small>${label(p.a)} preferred ${pct(p.p)}, interval ${pct(p.ci[0])} to ${pct(p.ci[1])}</small>` : ''}</div><button data-task="${esc(t.id)}">See results</button></div>` }).join('')}</div>`;
+    const p = r.pairs.length === 1 ? r.pairs[0] : null, win = p?.clear ? `${dot(p.a)}${label(p.a)} wins` : r.pairs.length > 1 && r.best ? `${dot(r.ranking[0].id)}${label(r.ranking[0].id)} leads` : r.enough ? 'No clear winner' : `${r.listeners} of ${MIN_LISTENERS} listeners`;
+    return `<div class="trow"><div><b>${titleHtml(t)}</b><small>${many(r.rows.length, 'comparison')} · ${r.used.finished} of ${many(r.people.length, 'set')} finished</small></div><div>${share(r.rows)}</div><div class="state ${p?.clear || r.best ? 'yes' : ''}">${win}${p?.ci ? `<small>${label(p.a)} ${pct(p.p)} (95% CI ${pct(p.ci[0])}–${pct(p.ci[1])})</small>` : ''}</div><div class="trow-actions"><button class="btn-chip sm" data-task="${esc(t.id)}">Details</button><button class="btn-chip sm" data-csv="results" data-scope="task:${esc(t.id)}">Summary CSV</button><button class="btn-chip sm" data-csv="answers" data-scope="task:${esc(t.id)}">Raw CSV</button><button class="btn-chip sm" data-json="task" data-scope="task:${esc(t.id)}">JSON</button></div></div>` }).join('')}</div>`;
   // Models can only be ranked together when comparisons link them all, directly or through others.
   function linked() {
     const ids = R.ranking.map(x => x.id), seen = new Set(ids.slice(0, 1));
@@ -143,11 +154,11 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
   const V = {
     overview() {
       const mosCard = mosPanel();
-      if (!R.rows.length) return (everybody.people.length ? figures(R.rows, R.all) : empty('No A/B answers yet. Send the invitation, and listeners will appear here.')) + `<div class="grid">${mosCard}${panel('What to do next', '', advice(), true)}</div>` + (everybody.people.length ? empty('No A/B comparisons match these filters.') : '');
+      if (!R.rows.length) return figures(R.rows, R.all) + `<div class="grid">${mosCard}${panel('Tests & Model Comparisons (Part 2+)', 'Every A/B test clearly mapped to its models. Export any single test directly from its row.', taskTable(), true)}${panel('Next Steps & Invitations', '', advice(), true)}</div>`;
       const clearer = R.rows.map(r => { const c = key.current[r.sentence], x = asr.clips[c?.[r.a]], y = asr.clips[c?.[r.b]]; return x && y && r.p ? Math.sign(x.w[0] - y.w[0]) * Math.sign(r.p) : 0 }).filter(Boolean), clear = clearer.filter(x => x > 0).length;
       return figures(R.rows, R.all) + `<div class="grid">` +
         mosCard +
-        (several() && !S.task && !S.who ? panel('Results by task', 'Each task is judged on its own. Intervals are widened for the number of tasks.', taskTable(), true) : '') +
+        (!S.task && !S.who ? panel('Tests & Model Comparisons (Part 2+)', 'Each test compares two models blindly. Intervals are Bonferroni-adjusted. Export any single test directly or click Details.', taskTable(), true) : '') +
         (!linked() ? '' : panel('How often each model is preferred', `Chance of being chosen over another model. The dashed line is an even match.${R.enough ? ' The band is the 95% interval.' : ''}`, R.ranking.map(x => `<div class="rank"><b>${dot(x.id)}${label(x.id)}</b><output>${pct(x.share)}</output><div class="track" ${tip(`${key.names[x.id]}: ${pct(x.share)}${x.ci ? `, 95% interval ${pct(x.ci[0])} to ${pct(x.ci[1])}` : ''}`)}>${x.ci ? `<i style="${hue(x.id)};left:${100 * x.ci[0]}%;width:${100 * (x.ci[1] - x.ci[0])}%"></i>` : ''}<u style="${hue(x.id)};left:${100 * x.share}%"></u></div></div>`).join(''))) +
         panel('How strong the preference is', 'Every answer, from one end of the scale to the other.', R.pairs.map(split5).join(''), several() && !S.task) +
         (S.who ? '' : panel('What to do next', '', advice(), true)) +
@@ -155,6 +166,29 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
         panel('Numbers for the paper', 'The same figures are in the Results file. p compares listeners, so each person counts once. Open one task to see its parts. Agreement is Krippendorff\'s alpha: 1 is full agreement, 0 is chance.', paperTable() + '<p class="row"><button data-csv="results">Results (CSV)</button><button data-csv="answers">Answers (CSV)</button></p>', true) +
         (clearer.length ? panel('Do clearer clips win?', '', `<p class="big">${pct(clear / clearer.length)}</p><p>of the time, listeners preferred the clip with fewer word errors, in the ${many(clearer.length, 'comparison')} where the two clips differed. Near 50% would mean that word errors say little about what people prefer.</p>`, true) : '') +
         (several() && !S.task ? '' : panel('Head to head', '', table(['Pair', 'First preferred', '95% interval, widened', 'Answers', 'Verdict'], R.pairs.filter(p => p.n).map(p => [`${p.x} over ${p.y}`, pct(p.p), p.ci ? `${pct(p.ci[0])} to ${pct(p.ci[1])}` : `Needs ${MIN_LISTENERS} listeners`, p.n, p.clear ? 'Better' : 'Not settled'])), true)) + '</div>';
+    },
+
+    exports() {
+      const mosLangs = Object.keys(D().mos || {}).filter(l => !S.lang || l === S.lang);
+      const langNote = S.lang ? `Filtered to ${LANGS[S.lang] || S.lang}` : 'All languages combined';
+      const perRows = [
+        ...mosLangs.map(l => {
+          const b = M?.byLang?.[l] || { listeners: 0, ratings: 0 };
+          const clips = (D().mos?.[l] || []).length;
+          return `<div class="trow"><div><b><span class="lang-tag">${esc(LANGS[l] || l)}</span>Part 1 · Single-Voice Quality Rating (1–5 MOS)</b><small>${clips} clips · Human Reference vs. Native-SQUIM RL vs. UTMOS22 RL${l === 'am' ? ' vs. Streaming DualAR-DPO vs. ElevenLabs' : ''}</small></div><div><small>${many(b.listeners, 'listener')} · ${many(b.ratings, 'rating')}</small></div><div class="state ${b.listeners >= MIN_LISTENERS ? 'yes' : ''}">${b.ratings ? 'Has data' : 'Waiting for ratings'}</div><div class="trow-actions"><button class="btn-chip sm" data-csv="mos_summary" data-scope="mos:${esc(l)}">Summary CSV</button><button class="btn-chip sm" data-csv="mos" data-scope="mos:${esc(l)}">Raw CSV</button><button class="btn-chip sm" data-json="mos" data-scope="mos:${esc(l)}">JSON</button></div></div>`;
+        }),
+        ...byTask.map(({ t, r }) => `<div class="trow"><div><b>${titleHtml(t)}</b><small>${many(r.listeners, 'listener')} counted · ${many(r.rows.length, 'comparison')}</small></div><div>${share(r.rows)}</div><div class="state ${r.enough ? 'yes' : ''}">${r.enough ? 'ACL ready' : `${r.listeners}/${MIN_LISTENERS} listeners`}</div><div class="trow-actions"><button class="btn-chip sm" data-csv="results" data-scope="task:${esc(t.id)}">Summary CSV</button><button class="btn-chip sm" data-csv="answers" data-scope="task:${esc(t.id)}">Raw CSV</button><button class="btn-chip sm" data-json="task" data-scope="task:${esc(t.id)}">JSON</button></div></div>`),
+      ].join('');
+      return `<div class="grid">` +
+        panel(`Whole-Test Exports (${langNote})`, 'Download the entire study in one click. Respects your active Language filter and excluded trial listeners.', `<div class="exp-grid">
+          <div class="exp-card"><b>A/B Paper Summary (CSV)</b><p>Win/tie/loss, 95% CIs, exact listener p-values, binomial p-values, and Krippendorff α for all tests &amp; subtracks.</p><div class="row"><button class="btn-chip primary" data-csv="results">Download Results CSV</button></div></div>
+          <div class="exp-card"><b>All Raw A/B Answers (CSV)</b><p>Every individual A vs. B response including attention checks, repeats, timing, faults, and comments.</p><div class="row"><button class="btn-chip" data-csv="answers">Download Answers CSV</button></div></div>
+          <div class="exp-card"><b>Part 1 MOS + Correlation (CSV)</b><p>Per-system Human MOS ± 95% CI vs. UTMOS22 &amp; Native-SQUIM, plus every raw 1–5 rating row.</p><div class="row"><button class="btn-chip" data-csv="mos_summary">Summary CSV</button><button class="btn-chip" data-csv="mos">Raw CSV</button></div></div>
+          <div class="exp-card"><b>Complete ACL Bundle (JSON)</b><p>Single structured JSON with all MOS tables, Spearman ρ / Pearson r, and all A/B test results &amp; subtracks.</p><div class="row"><button class="btn-chip primary" data-json="all">Download Whole JSON</button></div></div>
+        </div>`, true) +
+        panel('Per-Test Exports (Download Any Single Test Individually)', 'Export Summary CSV, Raw CSV, or JSON for one specific part without mixing other tests.', `<div>${perRows}</div>`, true) +
+        panel('Ready-to-Paste ACL LaTeX Tables', 'Auto-generated from live counted results (Part 1 MOS correlation + Part 2+ A/B win rates &amp; p-values).', `<p class="row"><button class="btn-chip primary" data-latex="1">Copy ACL LaTeX</button><button class="btn-chip" data-csv="clips">Audio Key List (CSV)</button></p><textarea class="latex-box" readonly aria-label="ACL LaTeX table">${esc(latexSnippet())}</textarea>`, true) +
+        `</div>`;
     },
 
     tasks() {
@@ -223,59 +257,114 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
     }).join('');
   }
   // One line per task, and per part of a task where it has several. Follows the filters and the listeners left out.
-  function paperRows() {
-    return visibleTasks().filter(t => !S.task || t.id === S.task).concat(S.task === 'old' ? [{ id: 'old' }] : []).flatMap(t => {
-      const rows = R.rows.filter(r => idOf(r.set) === t.id), ms = t.from == null ? [...new Set(rows.flatMap(r => [r.a, r.b]))] : modelsIn(t), kinds = [...new Set(rows.map(r => r.cat))];
+  function paperRows(taskId = '') {
+    const pick = taskId ? tasks().filter(t => t.id === taskId) : visibleTasks().filter(t => !S.task || t.id === S.task).concat(S.task === 'old' ? [{ id: 'old' }] : []);
+    return pick.flatMap(t => {
+      const baseDocs = taskId ? inTask(counted, taskId) : chosen;
+      const srcR = taskId ? analyse(baseDocs, key, { only: r => (!S.voice || r.voice === S.voice) && (!S.cat || r.cat === S.cat), everything: !!S.use, reps: 0 }) : R;
+      const rows = srcR.rows.filter(r => idOf(r.set) === t.id), ms = t.from == null ? [...new Set(rows.flatMap(r => [r.a, r.b]))] : modelsIn(t), kinds = [...new Set(rows.map(r => r.cat))];
       const of = byTask.find(b => b.t.id === t.id)?.r;
       return ms.flatMap((x, i) => ms.slice(i + 1).flatMap(y => ['', ...(kinds.length > 1 ? kinds : [])].map(kind => {
         const f = paper(rows.filter(r => !kind || r.cat === kind), x, y, seed()), q = kind || S.who ? null : of?.pairs.find(p => (p.a === x && p.b === y) || (p.a === y && p.b === x)), ci = q?.ci && (q.a === x ? q.ci : [1 - q.ci[1], 1 - q.ci[0]]);
-        const all = kind ? null : R.all.filter(a => a.type === 'repeat' && idOf(a.set) === t.id && [a.a, a.b].includes(x) && [a.a, a.b].includes(y));
+        const all = kind ? null : srcR.all.filter(a => a.type === 'repeat' && idOf(a.set) === t.id && [a.a, a.b].includes(x) && [a.a, a.b].includes(y));
         return { t, x, y, kind, ...f, ci, repeats: all?.length, same: all?.filter(a => a.same).length };
       })));
     });
   }
   const fix = (v, d = 3) => v == null ? '' : v.toFixed(d), small = p => p == null ? '' : p < .001 ? '< 0.001' : p.toFixed(3);
   const paperTable = () => table(['Pair', 'Part', 'First preferred', 'Won, tied, lost', 'Listeners', 'p', 'Agreement'], paperRows().filter(r => r.n && (S.task || !several() || !r.kind)).map(r => [`${key.names[r.x]} over ${key.names[r.y]}`, r.kind || 'All', pct(r.share), `${r.win}, ${r.tie}, ${r.lose}`, r.listeners, small(r.p) || '–', r.alpha == null ? '–' : r.alpha.toFixed(2).replace('-0.00', '0.00')]));
-  function resultTable() {
-    return [['language', 'task', 'part', 'model_1', 'model_2', 'answers_used', 'listeners', 'answers', 'model_1_better', 'no_difference', 'model_2_better', 'model_1_preferred', 'ci_low', 'ci_high', 'ci_level', 'listeners_for_model_1', 'p_listeners', 'p_binomial_answers', 'krippendorff_alpha', 'repeats', 'repeats_same'],
-      paperRows().map(r => [LANGS[tongue(r.t)] || tongue(r.t), plain(r.t.id), r.kind || 'all', key.names[r.x], key.names[r.y], S.who ? 'one listener' : S.use ? 'all, checks ignored' : 'counted', r.listeners, r.n, r.win, r.tie, r.lose, fix(r.share), fix(r.ci?.[0]), fix(r.ci?.[1]), r.ci ? fix(1 - .05 / tasks().length / Math.max(1, byTask.find(b => b.t.id === r.t.id)?.r.pairs.length || 1), 4) : '', r.favour, r.p == null ? '' : r.p.toPrecision(3), r.binomial == null ? '' : r.binomial.toPrecision(3), fix(r.alpha), r.repeats ?? '', r.same ?? ''])];
+  function resultTable(scope = '') {
+    const tid = scope.startsWith('task:') ? scope.slice(5) : '';
+    return [['language', 'test_id', 'test_name', 'part', 'model_1', 'model_2', 'answers_used', 'listeners', 'answers', 'model_1_better', 'no_difference', 'model_2_better', 'model_1_preferred', 'ci_low', 'ci_high', 'ci_level', 'listeners_for_model_1', 'p_listeners', 'p_binomial_answers', 'krippendorff_alpha', 'repeats', 'repeats_same'],
+      paperRows(tid).map(r => [LANGS[tongue(r.t)] || tongue(r.t), r.t.id, r.t.title || plain(r.t.id), r.kind || 'all', key.names[r.x], key.names[r.y], S.who ? 'one listener' : S.use ? 'all, checks ignored' : 'counted', r.listeners, r.n, r.win, r.tie, r.lose, fix(r.share), fix(r.ci?.[0]), fix(r.ci?.[1]), r.ci ? fix(1 - .05 / visibleTasks().length / Math.max(1, byTask.find(b => b.t.id === r.t.id)?.r.pairs.length || 1), 4) : '', r.favour, r.p == null ? '' : r.p.toPrecision(3), r.binomial == null ? '' : r.binomial.toPrecision(3), fix(r.alpha), r.repeats ?? '', r.same ?? ''])];
   }
-  // Every answer, hidden checks and repeats included, with a column that says whether it counts.
-  function answerTable() {
-    const src = S.who ? analyse(inTask(docs, S.task), key, { everything: true, reps: 0, who: S.who }) : analyse(chosen, key, { everything: true, reps: 0 }), all = src.all;
-    const person = Object.fromEntries(src.people.map(p => [p.who + p.session, p])), counts = new Set(analyse(chosen, key, { reps: 0 }).rows.map(r => `${r.listener}|${r.session}|${r.at}`));
+  function answerTable(scope = '') {
+    const tid = scope.startsWith('task:') ? scope.slice(5) : S.task;
+    const baseDocs = tid ? inTask(S.who ? docs : counted, tid) : (S.who ? inLang(docs, S.lang) : chosen);
+    const src = S.who ? analyse(baseDocs, key, { everything: true, reps: 0, who: S.who }) : analyse(baseDocs, key, { everything: true, reps: 0 }), all = src.all;
+    const person = Object.fromEntries(src.people.map(p => [p.who + p.session, p])), counts = new Set(analyse(baseDocs, key, { reps: 0 }).rows.map(r => `${r.listener}|${r.session}|${r.at}`));
     const choice = { '-2': 'A_much', '-1': 'A_slight', 0: 'tie', 1: 'B_slight', 2: 'B_much' }, model = m => m === '!' ? 'broken on purpose' : key.names[m] || m;
-    return [['language', 'task', 'listener', 'level', 'device', 'session', 'started', 'finished', 'order', 'type', 'counted', 'reason', 'study', 'pair_id', 'track', 'subtrack', 'sentence_id', 'sentence', 'kind', 'voice', 'clip_a', 'clip_b', 'model_a', 'model_b', 'choice', 'preference_score', 'preferred_model', 'check_passed', 'same_on_repeat', 'seconds', 'faults_a', 'faults_b', 'comment_a', 'comment_b'],
+    return [['language', 'test_id', 'task', 'listener', 'level', 'device', 'session', 'started', 'finished', 'order', 'type', 'counted', 'reason', 'study', 'pair_id', 'track', 'subtrack', 'sentence_id', 'sentence', 'kind', 'voice', 'clip_a', 'clip_b', 'model_a', 'model_b', 'choice', 'preference_score', 'preferred_model', 'check_passed', 'same_on_repeat', 'seconds', 'faults_a', 'faults_b', 'comment_a', 'comment_b'],
       all.filter(r => (!S.voice || r.voice === S.voice) && (!S.cat || r.cat === S.cat)).map(r => {
         const p = person[r.listener + r.session], t = taskOf(r.set), k = key.pairs?.[[r.ca, r.cb].sort().join()] || {}, yes = counts.has(`${r.listener}|${r.session}|${r.at}`), left = out.has(r.listener);
-        return [LANGS[tongue(t)] || tongue(t), plain(idOf(r.set)), r.name, p.level, p.gear, r.session, p.started, p.done ? 'yes' : 'no', r.at + 1, r.type, yes ? 'yes' : 'no', yes ? '' : left ? 'Left out by you' : p.why !== 'kept' ? WHY[p.why] : r.type === 'pair' ? 'Knew the models' : 'Hidden check or repeat', k.study, k.pair_id, k.track, k.subtrack, r.sentence, D().texts[r.sentence], r.cat, r.voice, r.ca, r.cb, model(r.a), model(r.b), choice[r.p], 0 - r.p, r.p === 0 ? 'tie' : model(winner(r)), r.type === 'check' ? (r.ok ? 'yes' : 'no') : '', r.type === 'repeat' ? (r.same ? 'yes' : 'no') : '', r.ms ? (r.ms / 1000).toFixed(1) : '', r.ta.map(x => FAULTS[x]).join('; '), r.tb.map(x => FAULTS[x]).join('; '), r.na, r.nb];
+        return [LANGS[tongue(t)] || tongue(t), idOf(r.set), plain(idOf(r.set)), r.name, p.level, p.gear, r.session, p.started, p.done ? 'yes' : 'no', r.at + 1, r.type, yes ? 'yes' : 'no', yes ? '' : left ? 'Left out by you' : p.why !== 'kept' ? WHY[p.why] : r.type === 'pair' ? 'Knew the models' : 'Hidden check or repeat', k.study, k.pair_id, k.track, k.subtrack, r.sentence, D().texts[r.sentence], r.cat, r.voice, r.ca, r.cb, model(r.a), model(r.b), choice[r.p], 0 - r.p, r.p === 0 ? 'tie' : model(winner(r)), r.type === 'check' ? (r.ok ? 'yes' : 'no') : '', r.type === 'repeat' ? (r.same ? 'yes' : 'no') : '', r.ms ? (r.ms / 1000).toFixed(1) : '', r.ta.map(x => FAULTS[x]).join('; '), r.tb.map(x => FAULTS[x]).join('; '), r.na, r.nb];
       })];
   }
-  // Which model, voice and sentence is behind every file in audio/. Only made here, after the dashboard is unlocked.
   function mosPanel() {
     if (!key?.mos || !Object.keys(key.mos).length) return '';
     const blocks = Object.values(M?.byLang || {}).filter(b => b.ratings > 0 && (!S.lang || b.lang === S.lang));
-    if (!blocks.length) return panel('Part 1: Single-voice MOS (1–5) & UTMOS22 vs. Native-SQUIM correlation', S.lang ? `No Part 1 MOS ratings yet for ${LANGS[S.lang] || S.lang}.` : 'No Part 1 MOS ratings yet. Ratings appear here automatically once listeners complete Part 1.', '', true);
+    if (!blocks.length) return panel('Part 1 · Single-Voice MOS (1–5) & UTMOS22 vs. Native-SQUIM Correlation', S.lang ? `No Part 1 MOS ratings yet for ${LANGS[S.lang] || S.lang}. Ratings appear automatically as listeners finish Part 1.` : 'No Part 1 MOS ratings yet. Ratings appear automatically once listeners finish Part 1.', '', true);
     const fmt = (v, d = 2) => v == null || isNaN(v) ? '–' : v.toFixed(d);
     const body = blocks.map(b => {
       const c = b.corr;
-      const corrLine = `<p class="small"><b>${esc(LANGS[b.lang] || b.lang)}</b> (${many(b.listeners, 'listener')}, ${many(b.ratings, 'rating')} across ${b.clips.length} clips): ` +
-        `Human MOS vs. <b>Native-SQUIM</b>: Spearman ρ = <b>${fmt(c.squim_spearman, 3)}</b>, Pearson r = <b>${fmt(c.squim_pearson, 3)}</b> · ` +
-        `Human MOS vs. <b>UTMOS22</b>: Spearman ρ = <b>${fmt(c.utmos_spearman, 3)}</b>, Pearson r = <b>${fmt(c.utmos_pearson, 3)}</b></p>`;
-      return corrLine + table(
-        ['System', 'Human MOS (1–5)', '95% CI', 'UTMOS22', 'Native-SQUIM', 'Ratings'],
-        b.systems.map(s => [s.name, fmt(s.mean, 2), s.ci ? `${fmt(s.ci[0], 2)}–${fmt(s.ci[1], 2)}` : 'Needs ≥3 listeners', fmt(s.utmos22, 2), fmt(s.squim, 2), s.n])
-      );
-    }).join('<br>');
-    return panel('Part 1: Single-voice MOS (1–5) & UTMOS22 vs. Native-SQUIM correlation', 'Direct human naturalness ratings on matched studio human + TTS clips. Correlations are clip-level between mean human MOS and each automated judge.', body + '<p class="row" style="margin-top:12px"><button data-csv="mos">MOS (CSV)</button></p>', true);
+      const head = `<div class="mos-head"><div><span class="lang-tag">${esc(LANGS[b.lang] || b.lang)}</span><b>${many(b.listeners, 'listener')} · ${many(b.ratings, 'rating')} across ${b.clips.length} clips</b></div>` +
+        `<div class="trow-actions"><button class="btn-chip sm" data-csv="mos_summary" data-scope="mos:${esc(b.lang)}">Summary CSV</button><button class="btn-chip sm" data-csv="mos" data-scope="mos:${esc(b.lang)}">Raw CSV</button><button class="btn-chip sm" data-json="mos" data-scope="mos:${esc(b.lang)}">JSON</button></div></div>`;
+      const corr = `<div class="corr-grid">` +
+        `<div class="corr-card good"><small>Human MOS vs. Native-SQUIM (Ours)</small><strong>Spearman ρ = ${fmt(c.squim_spearman, 3)} · Pearson r = ${fmt(c.squim_pearson, 3)}</strong></div>` +
+        `<div class="corr-card warn"><small>Human MOS vs. UTMOS22 (Western)</small><strong>Spearman ρ = ${fmt(c.utmos_spearman, 3)} · Pearson r = ${fmt(c.utmos_pearson, 3)}</strong></div>` +
+        `</div>`;
+      const tbl = `<div class="scroll"><table><thead><tr><th>System</th><th>Human MOS (1–5)</th><th>95% CI</th><th>UTMOS22</th><th>Native-SQUIM</th><th>Clips</th><th>Ratings</th></tr></thead><tbody>` +
+        b.systems.map(s => `<tr><td><b>${esc(s.name)}</b></td><td><div class="mos-bar-wrap"><div class="mos-bar"><i style="width:${Math.min(100, 100 * s.mean / 5)}%"></i></div><b>${fmt(s.mean, 2)}</b></div></td><td>${s.ci ? `${fmt(s.ci[0], 2)}–${fmt(s.ci[1], 2)}` : '<span class="mut">≥3 listeners</span>'}</td><td>${fmt(s.utmos22, 2)}</td><td>${fmt(s.squim, 2)}</td><td>${s.clips}</td><td>${s.n}</td></tr>`).join('') +
+        `</tbody></table></div>`;
+      return `<div class="mos-block">${head}${corr}${tbl}</div>`;
+    }).join('');
+    return panel('Part 1 · Single-Voice MOS (1–5) & UTMOS22 vs. Native-SQUIM Correlation', 'Direct 1–5 human naturalness ratings matched against hidden UTMOS22 and Native-SQUIM judge scores.', body, true);
   }
-  function mosTable() {
-    const src = S.who ? analyseMos(inLang(docs, S.lang), key, { everything: true, reps: 0, who: S.who }) : M || { rows: [] };
-    const rows = S.lang ? src.rows.filter(r => r.lang === S.lang) : src.rows;
+  function mosTable(scope = '') {
+    const langF = scope.startsWith('mos:') ? scope.slice(4) : S.lang;
+    const src = S.who ? analyseMos(inLang(docs, langF), key, { everything: true, reps: 0, who: S.who }) : M || { rows: [] };
+    const rows = langF ? src.rows.filter(r => r.lang === langF) : src.rows;
     return [
       ['language', 'listener', 'session', 'started', 'finished', 'clip_id', 'system', 'system_name', 'source_id', 'human_mos', 'utmos22_mos', 'native_squim_mos', 'plays', 'seconds'],
       rows.map(r => [LANGS[r.lang] || r.lang, r.name, r.session, r.started, r.done ? 'yes' : 'no', r.clip, r.system, r.system_name, r.source_id, r.r, r.utmos22 ?? '', r.squim ?? '', r.plays ?? '', r.ms ? (r.ms / 1000).toFixed(1) : '']),
     ];
+  }
+  function mosSummaryTable(scope = '') {
+    const langF = scope.startsWith('mos:') ? scope.slice(4) : S.lang;
+    const blocks = Object.values(M?.byLang || {}).filter(b => !langF || b.lang === langF);
+    const rows = [];
+    for (const b of blocks) for (const s of b.systems) {
+      rows.push([LANGS[b.lang] || b.lang, s.id, s.name, b.listeners, s.clips, s.n, fix(s.mean, 3), s.ci ? fix(s.ci[0], 3) : '', s.ci ? fix(s.ci[1], 3) : '', fix(s.utmos22, 3), fix(s.squim, 3), fix(b.corr.utmos_spearman, 4), fix(b.corr.utmos_pearson, 4), fix(b.corr.squim_spearman, 4), fix(b.corr.squim_pearson, 4)]);
+    }
+    return [['language', 'system_id', 'system_name', 'lang_listeners', 'clips', 'ratings', 'human_mos_mean', 'ci_low', 'ci_high', 'utmos22_mean', 'native_squim_mean', 'lang_utmos_spearman', 'lang_utmos_pearson', 'lang_squim_spearman', 'lang_squim_pearson'], rows];
+  }
+  function jsonBundle(kind = 'all', scope = '') {
+    const meta = { exported_at_utc: new Date().toISOString(), language_filter: S.lang || 'all', answers_used: S.who ? 'one_listener' : S.use ? 'all_including_unchecked' : 'counted_only' };
+    if (kind === 'mos') {
+      const langF = scope.startsWith('mos:') ? scope.slice(4) : S.lang;
+      const byLang = Object.fromEntries(Object.entries(M?.byLang || {}).filter(([l]) => !langF || l === langF));
+      return { ...meta, kind: 'mos', mos: byLang, raw_ratings: (M?.rows || []).filter(r => !langF || r.lang === langF) };
+    }
+    if (kind === 'task') {
+      const tid = scope.startsWith('task:') ? scope.slice(5) : S.task;
+      const t = tasks().find(x => x.id === tid);
+      return { ...meta, kind: 'ab_task', task_id: tid, language: t ? LANGS[tongue(t)] || tongue(t) : '', test_name: t?.title || '', models: t ? modelsIn(t).map(m => key.names[m] || m) : [], summary: paperRows(tid).map(({ t: _, ...rest }) => rest), raw_answers: answerTable(`task:${tid}`)[1] };
+    }
+    return {
+      ...meta,
+      kind: 'whole_study',
+      mos: Object.fromEntries(Object.entries(M?.byLang || {}).filter(([l]) => !S.lang || l === S.lang)),
+      ab_summary: paperRows().map(({ t, ...rest }) => ({ task_id: t.id, language: LANGS[tongue(t)] || tongue(t), test_name: t.title || plain(t.id), ...rest })),
+      excluded_listeners_count: gone(),
+    };
+  }
+  function latexSnippet() {
+    const fmt = (v, d = 2) => v == null || isNaN(v) ? '---' : v.toFixed(d);
+    const lines = ['% Auto-generated from Blind Listening Dashboard'];
+    const blocks = Object.values(M?.byLang || {}).filter(b => b.ratings > 0 && (!S.lang || b.lang === S.lang));
+    if (blocks.length) {
+      lines.push('% Part 1: Human 1-5 MOS vs. UTMOS22 and Native-SQUIM');
+      for (const b of blocks) {
+        lines.push(`% ${LANGS[b.lang] || b.lang} (N=${b.listeners} listeners, ${b.ratings} ratings): Native-SQUIM rho=${fmt(b.corr.squim_spearman, 3)} (r=${fmt(b.corr.squim_pearson, 3)}) vs. UTMOS22 rho=${fmt(b.corr.utmos_spearman, 3)} (r=${fmt(b.corr.utmos_pearson, 3)})`);
+        for (const s of b.systems) lines.push(`${s.name} & ${fmt(s.mean, 2)} & ${s.ci ? `[${fmt(s.ci[0], 2)}, ${fmt(s.ci[1], 2)}]` : '---'} & ${fmt(s.utmos22, 2)} & ${fmt(s.squim, 2)} \\\\`);
+      }
+    }
+    const ab = paperRows().filter(r => r.n && !r.kind);
+    if (ab.length) {
+      lines.push('', '% Part 2+: Blind Pairwise A/B Results');
+      for (const r of ab) lines.push(`${LANGS[tongue(r.t)] || tongue(r.t)}: ${key.names[r.x]} vs. ${key.names[r.y]} & ${r.listeners} & ${r.win}/${r.tie}/${r.lose} & ${pct(r.share)} & ${small(r.p) || '---'} & ${r.alpha == null ? '---' : r.alpha.toFixed(2)} \\\\`);
+    }
+    return lines.join('\n') || '% No counted answers yet.';
   }
   function clipTable() {
     const now = new Set(Object.values(key.current).flatMap(Object.values));
@@ -352,6 +441,8 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
   function draw() {
     stop(); paint(); compute(); computeTasks(); heading();
     const opt = (id, list, v) => $(id).innerHTML = list.map(([a, b]) => `<option value="${esc(a)}" ${a === v ? 'selected' : ''}>${esc(b)}</option>`).join('');
+    $('langPills').hidden = langs().length < 2;
+    $('langPills').innerHTML = [['', 'All Languages'], ...langs().map(l => [l, LANGS[l] || l])].map(([v, txt]) => `<button type="button" data-langpill="${esc(v)}" aria-pressed="${v === S.lang}">${esc(txt)}</button>`).join('');
     opt('fLang', [['', 'All languages'], ...langs().map(l => [l, LANGS[l] || l])], S.lang); $('fLang').hidden = langs().length < 2;
     opt('fTask', [['', S.lang ? `All ${LANGS[S.lang] || S.lang} tasks` : 'All tasks'], ...visibleTasks().map(t => [t.id, title(t)]), ...(docs.some(d => Object.values(d.sessions).some(s => s.type !== 'mos' && idOf(s.set) === 'old')) ? [['old', 'Earlier sets']] : [])], S.task); $('fTask').hidden = $('fTask').options.length < 3;
     const whoMap = new Map([...everybody.people, ...(Mall?.people || [])].map(p => [p.who, (p.name || 'No name') + (out.has(p.who) ? ' (left out)' : '')]));
@@ -364,6 +455,7 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
     $('view').setAttribute('aria-labelledby', 'tab-' + S.view); $('view').innerHTML = V[S.view]();
   }
   function mount() {
+    $('langPills').onclick = e => { const b = e.target.closest('[data-langpill]'); if (!b) return; S.lang = b.dataset.langpill; S.task = ''; draw() };
     for (const [id, k] of [['fLang', 'lang'], ['fTask', 'task'], ['fWho', 'who'], ['fUse', 'use'], ['fVoice', 'voice'], ['fKind', 'cat']]) $(id).onchange = e => { S[k] = e.target.value; if (k === 'lang') S.task = ''; if (k === 'who' && S.who && ['clarity', 'about'].includes(S.view)) S.view = 'listeners'; draw() };
     $('fClear').onclick = () => { Object.assign(S, { lang: '', task: '', who: '', use: null, voice: '', cat: '' }); draw() }; $('plStop').onclick = stop;
     $('tabs').onclick = e => { const v = e.target.dataset.view; if (v) { S.view = v; draw(); $('tab-' + v).focus({ preventScroll: true }) } };
@@ -396,5 +488,5 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
     for (const ev of ['pointerleave', 'focusout']) $('view').addEventListener(ev, () => box.hidden = true); addEventListener('scroll', () => box.hidden = true, { passive: true });
     mounted = true;
   }
-  return { show(d, k, a) { docs = d; key = k; asr = a; if (!mounted) mount(); draw() }, answerTable, resultTable, mosTable, clipTable, playing: nowPlaying };
+  return { show(d, k, a) { docs = d; key = k; asr = a; if (!mounted) mount(); draw() }, answerTable, resultTable, mosTable, mosSummaryTable, jsonBundle, latexSnippet, clipTable, playing: nowPlaying };
 }

@@ -139,11 +139,11 @@ function drawTasks() {
   const rows = [];
   if (hasMos()) {
     const mAll = mosPool().length, k = ms?.ans?.length || 0, isNext = next?.kind === 'mos';
-    rows.push(`<li><div><b>${esc(mosTitle())}</b><small>${k ? `${k} of ${mAll} clips rated · ` : ''}${esc(mosDesc(me.lang))}</small><div class="pbar"><i style="width:${100 * k / mAll}%"></i></div></div>${ms?.done ? '<span class="fin">✓ Done</span>' : `<button data-mos="1" class="${isNext ? 'go' : ''}">${k ? 'Continue' : 'Start'}</button>`}</li>`);
+    rows.push(`<li><div><span class="part-badge">Step 1 of ${n.parts} · 1–5 Rating</span><br><b>${esc(mosTitle())}</b><small>${k ? `${k} of ${mAll} clips rated · ` : ''}${esc(mosDesc(me.lang))}</small><div class="pbar"><i style="width:${100 * k / mAll}%"></i></div></div>${ms?.done ? '<span class="fin">✓ Done</span>' : `<button data-mos="1" class="${isNext ? 'go' : ''}">${k ? 'Continue' : 'Start'}</button>`}</li>`);
   }
   l.forEach((x, i) => {
     const k = x.s?.ans.length || 0, isNext = next?.kind === 'ab' && next.task.id === x.t.id;
-    rows.push(`<li><div><b>${esc(abTitle(x.t, i, l.length, off))}</b><small>${k ? `${k} of ${x.size} pairs done · ` : ''}${esc(abDesc(x.t))}</small><div class="pbar"><i style="width:${100 * k / x.size}%"></i></div></div>${x.s?.done ? '<span class="fin">✓ Done</span>' : `<button data-task="${esc(x.t.id)}" class="${isNext ? 'go' : ''}">${k ? 'Continue' : 'Start'}</button>`}</li>`);
+    rows.push(`<li><div><span class="part-badge">Step ${off + i + 1} of ${n.parts} · A vs. B</span><br><b>${esc(abTitle(x.t, i, l.length, off))}</b><small>${k ? `${k} of ${x.size} pairs done · ` : ''}${esc(abDesc(x.t))}</small><div class="pbar"><i style="width:${100 * k / x.size}%"></i></div></div>${x.s?.done ? '<span class="fin">✓ Done</span>' : `<button data-task="${esc(x.t.id)}" class="${isNext ? 'go' : ''}">${k ? 'Continue' : 'Start'}</button>`}</li>`);
   });
   const html = !rows.length ? '' : `<p class="total"><b>${n.done} of ${n.all} items done</b> <span class="mut">(${n.finished} of ${n.parts} ${n.parts === 1 ? 'part' : 'parts'} finished)</span></p><div class="pbar"><i style="width:${100 * n.done / n.all}%"></i></div><ol class="tasks">${rows.join('')}</ol>`;
   document.querySelectorAll('.tasklist').forEach(e => e.innerHTML = html);
@@ -194,12 +194,21 @@ function paintMos() {
   el.classList.remove('on'); el.querySelector('.p').style.strokeDashoffset = mdraft.heard ? 0 : 101;
   status('mos', mdraft.heard ? 'Heard. Tap to replay' : 'Tap to listen');
 }
+function paintSteps(ids, step) {
+  ids.forEach((id, i) => {
+    const el = $(id); if (!el) return;
+    el.classList.toggle('done', i < step);
+    el.classList.toggle('on', i === step);
+    el.querySelector('b').textContent = i < step ? '✓' : String(i + 1);
+  });
+}
 function mosReady() {
   const needListen = !mdraft.heard, full = !needListen && !!mdraft.r, busy = needListen && isMos(on) && !player.paused || loading, b = $('mnext');
   const lastUnrated = nextMosOpen() === null || (nextMosOpen() === me.cur.at && mosGiven() < 0);
   b.textContent = busy ? 'Playing clip' : needListen ? (on === 'mos' ? 'Continue clip' : 'Play clip') : !full ? 'Choose 1–5' : lastUnrated ? 'Finish Part 1 →' : 'Next clip →';
   b.setAttribute('aria-disabled', busy || (!needListen && !full));
   $('mscale').disabled = needListen;
+  paintSteps(['ms1', 'ms2', 'ms3'], needListen ? 0 : !full ? 1 : 2);
   $('mhint').textContent = needListen ? (isMos(on) ? 'Listen to the end' : '') : full && mosGiven() >= 0 ? '✓ Saved' : ''; $('mhint').className = '';
 }
 function renderMos() {
@@ -275,6 +284,7 @@ function ready() {
   b.textContent = busy ? `Playing ${'AB'[on]}` : l !== null ? (on === l ? `Continue ${'AB'[l]}` : draft.heard[0] || draft.heard[1] ? `Listen to ${'AB'[l]}` : 'Listen to both') : !full ? 'Choose one' : nextOpen() === null ? 'Finish part →' : 'Next pair →';
   b.setAttribute('aria-disabled', busy || (l === null && !full));
   $('scale').disabled = l !== null;
+  paintSteps(['ts1', 'ts2', 'ts3'], l !== null ? 0 : !full ? 1 : 2);
   $('hint').textContent = l !== null ? (isSide(on) ? 'Listen to the end' : '') : full && given() >= 0 ? '✓ Saved' : ''; $('hint').className = '';
 }
 function pair() {
@@ -407,6 +417,16 @@ function describe() {
   $('size').textContent = !l.length ? ''
     : mCnt ? `${parts} parts total: Part 1 has ${mCnt} single-voice ratings (1–5, ~${mMin} min), followed by ${pairs} A vs. B pairs — about ${time} minutes in all.`
     : `${pairs} A vs. B pairs, about ${time} minutes total.`;
+  const plan = $('introPlan');
+  if (!l.length) { plan.hidden = true; plan.innerHTML = '' }
+  else {
+    const items = [];
+    if (mCnt) items.push(`<li><b>Part 1 · Single-Voice Quality Rating (1–5)</b><span>${mCnt} clips · ~${mMin} min</span></li>`);
+    const off = mCnt ? 1 : 0;
+    l.forEach((t, i) => items.push(`<li><b>${esc(abTitle(t, i, l.length, off))}</b><span>${size(t)} pairs · ~${minutes(t)} min</span></li>`));
+    plan.hidden = false;
+    plan.innerHTML = `<h2>What you will complete (${parts} parts · ~${time} min total)</h2><ul>${items.join('')}</ul>`;
+  }
 }
 $('intro').addEventListener('input', () => { canStart(); keep() });
 $('name').addEventListener('keydown', e => { if (e.key === 'Enter' && !$('start').disabled) { e.preventDefault(); $('start').click() } });
@@ -421,6 +441,7 @@ $('start').onclick = () => {
 };
 $('other').onclick = () => { me.name = ''; keep(); $('name').value = ''; show('intro'); canStart(); $('name').focus() };
 $('more').onclick = () => begin(); $('hubOther').onclick = () => $('other').click();
+$('thub').onclick = () => { leave(); save(); drawTasks(); show('hub') };
 $('quit').onclick = () => { leave(); finish(); save() };
 $('openMap').onclick = () => { if (isSide(on) && !player.paused) hear(on); $('map').showModal(); $('cells').querySelector('[aria-current]').focus() };
 $('closeMap').onclick = () => $('map').close();
@@ -542,24 +563,54 @@ $('view').addEventListener('click', async e => {
   } catch { bad++ }
   const said = `${ok} added` + (bad ? `, ${bad} not readable` : ''); if (ok) await results(); if ($('addMsg')) $('addMsg').textContent = said;
 });
+async function handFile(button, name, content, mime, msg) {
+  const label = button.dataset.label ||= button.textContent;
+  if (window.claude?.own || location.hostname === 'localhost' || location.hostname === '127.0.0.1' || location.protocol === 'file:') {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([content], { type: mime })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); button.textContent = msg || 'Downloaded';
+  } else try { await navigator.clipboard.writeText(content); button.textContent = 'Copied' } catch { button.textContent = 'Copy blocked' }
+  setTimeout(() => { button.textContent = label }, 2500);
+}
 async function hand(button, name, head, rows) {
   const cell = v => { v = Array.isArray(v) ? v.join(' ') : String(v ?? ''); if (/^[=+@-]/.test(v) && isNaN(v)) v = "'" + v; return /[",\n]/.test(v) ? `"${v.replaceAll('"', '""')}"` : v };
-  const text = [head, ...rows].map(r => r.map(cell).join(',')).join('\n'), label = button.dataset.label ||= button.textContent;
-  if (window.claude?.own) { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeff' + text], { type: 'text/csv' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); button.textContent = `${rows.length} rows saved` }
-  else try { await navigator.clipboard.writeText(text); button.textContent = `${rows.length} rows copied` } catch { button.textContent = 'Copying was blocked' }
-  setTimeout(() => { button.textContent = label }, 2500);
+  const text = [head, ...rows].map(r => r.map(cell).join(',')).join('\n');
+  return handFile(button, name, '\ufeff' + text, 'text/csv', `${rows.length} rows saved`);
 }
 $('view').addEventListener('click', async e => {
   const l = e.target.dataset.invite, own = l && tasks().filter(t => tongue(t) === l), n = LANGS[l] || l, mCnt = l ? mosPool(l).length : 0;
-  const mins = l ? sum(own, minutes) + (mCnt ? 1 : 0) : 0;
-  const text = l ? `Hello! Please help with our ${n} Voice Test (takes about ${mins} minutes, headphones recommended, nothing is recorded):\n${location.origin}${location.pathname}${langs().length > 1 ? '?lang=' + l : ''}\n\nHow it works:\n1. Enter any unique username and tap Start.\n2. ${mCnt ? `Part 1: rate ${mCnt} short voices (1–5). Part 2: compare A vs. B voice pairs and pick the more natural one.` : 'Listen to A and B voice pairs and pick the one that sounds more natural.'}\n3. Your answers save automatically online — you can pause and come back anytime with the same username.` : e.target.id === 'buildKey' ? buildKey : '';
+  const mins = l ? sum(own, minutes) + (mCnt ? Math.max(1, Math.ceil(mCnt / 8)) : 0) : 0;
+  const text = l ? `Hello! Please help with our ${n} Voice Test (takes about ${mins} minutes, headphones recommended, nothing is recorded):\n${location.origin}${location.pathname}${langs().length > 1 ? '?lang=' + l : ''}\n\nHow it works:\n1. Enter any unique username and tap Continue.\n2. ${mCnt ? `Part 1: rate ${mCnt} short voices (1–5). Part 2+: compare A vs. B voice pairs and pick the more natural one.` : 'Listen to A and B voice pairs and pick the one that sounds more natural.'}\n3. Your answers save automatically online — you can pause and come back anytime with the same username.` : e.target.id === 'buildKey' ? buildKey : '';
   if (!text) return;
   try { await navigator.clipboard.writeText(text); e.target.textContent = 'Copied' } catch { e.target.textContent = 'Copying was blocked' }
 });
-document.addEventListener('click', e => {
-  const k = e.target.dataset?.csv; if (!k || $('results').hidden) return;
-  const day = new Date().toLocaleDateString('sv');
-  hand(e.target, { answers: `answers-${day}.csv`, results: `results-${day}.csv`, mos: `mos-${day}.csv`, clips: 'audio-list.csv' }[k], ...{ answers: dash.answerTable, results: dash.resultTable, mos: dash.mosTable, clips: dash.clipTable }[k]());
+document.addEventListener('click', async e => {
+  if ($('results').hidden) return;
+  const btn = e.target.closest('[data-csv],[data-json],[data-latex]');
+  if (!btn) return;
+  const day = new Date().toLocaleDateString('sv'), scope = btn.dataset.scope || '';
+  if (btn.dataset.csv) {
+    const k = btn.dataset.csv;
+    const tag = scope ? '-' + scope.replace(/[^a-z0-9]+/gi, '_') : '';
+    const map = {
+      answers: () => dash.answerTable(scope),
+      results: () => dash.resultTable(scope),
+      mos: () => dash.mosTable(scope),
+      mos_summary: () => dash.mosSummaryTable(scope),
+      clips: () => dash.clipTable(),
+    };
+    if (!map[k]) return;
+    const [head, rows] = map[k]();
+    return hand(btn, `${k}${tag}-${day}.csv`, head, rows);
+  }
+  if (btn.dataset.json) {
+    const k = btn.dataset.json, tag = scope ? '-' + scope.replace(/[^a-z0-9]+/gi, '_') : '';
+    const obj = dash.jsonBundle(k, scope);
+    return handFile(btn, `voice-eval-${k}${tag}-${day}.json`, JSON.stringify(obj, null, 2), 'application/json', 'JSON saved');
+  }
+  if (btn.dataset.latex) {
+    const tex = dash.latexSnippet();
+    try { await navigator.clipboard.writeText(tex); btn.textContent = 'LaTeX copied!' } catch { btn.textContent = 'Copy blocked' }
+    setTimeout(() => { btn.textContent = btn.dataset.label ||= 'Copy ACL LaTeX' }, 2500);
+  }
 });
 
 /* Boot */

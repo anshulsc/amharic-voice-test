@@ -38,8 +38,20 @@ summary::-webkit-details-marker{display:none}
 .pills label:has(:checked),#opts label:has(:checked){border-color:var(--ac);background:var(--tint);box-shadow:inset 0 0 0 1px var(--ac);font-weight:500}
 .pills label:has(:focus-visible),#opts label:has(:focus-visible){outline:2px solid var(--ac);outline-offset:3px}
 
-/* Start page */
+/* Start page & step guides */
 #how{list-style:none;counter-reset:n;margin:0 0 20px;padding:0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}#how li{counter-increment:n;border:1px solid var(--line);border-radius:16px;padding:14px 16px;font-size:16px;line-height:1.4}#how b{display:block;font-weight:500;font-size:18px;margin-bottom:4px}#how b::before{content:counter(n) ". ";color:var(--ac)}
+.plan-box{border:1px solid var(--line);border-radius:16px;padding:14px 18px;margin:14px 0 0;background:color-mix(in oklab,var(--ac) 4%,var(--bg))}
+.plan-box h2{font-size:15px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;color:var(--mut);margin:0 0 8px}
+.plan-box ul{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:15px}
+.plan-box li{display:flex;justify-content:space-between;gap:12px;align-items:baseline}.plan-box li span{color:var(--mut);font-size:14px;white-space:nowrap}
+.step-strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:12px 0 14px}
+.step-chip{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--line);border-radius:12px;font-size:14px;line-height:1.3;color:var(--mut);transition:border-color .2s,background .2s,color .2s}
+.step-chip b{flex:none;width:24px;height:24px;border-radius:50%;display:grid;place-items:center;font-size:13px;font-weight:600;border:1px solid var(--line);color:var(--mut)}
+.step-chip.on{border-color:var(--ac);background:var(--tint);color:var(--ink);font-weight:500}
+.step-chip.on b{background:var(--ac);border-color:var(--ac);color:var(--on)}
+.step-chip.done{border-color:color-mix(in oklab,var(--ac) 35%,var(--line));color:var(--ink)}
+.step-chip.done b{background:color-mix(in oklab,var(--ac) 18%,var(--bg));border-color:transparent;color:var(--ac)}
+.part-badge{display:inline-block;font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;padding:2px 8px;border-radius:999px;background:var(--tint);color:var(--ac);margin-bottom:5px}
 .ask{display:grid;gap:24px;margin:28px 0 32px}
 #who{max-width:420px}#who label,#lock label{display:block;font-weight:500;margin-bottom:8px}
 #lock{max-width:420px;display:grid;gap:18px;margin:28px 0 20px}
@@ -93,6 +105,7 @@ dialog::backdrop{background:rgb(0 0 0/.4)}.maphead{display:flex;justify-content:
 
 @media(max-width:600px){
   #how{grid-template-columns:minmax(0,1fr);gap:8px;margin-bottom:14px}#how li{border:0;padding:0}#how b{display:inline;font-size:16px;margin-right:6px}
+  .step-strip{grid-template-columns:minmax(0,1fr);gap:6px;margin:10px 0}.step-chip{padding:7px 10px;font-size:13px}.plan-box li{flex-direction:column;gap:2px}
   body{font-size:16px}h1{margin-bottom:14px}.big-p{font-size:17px}.ask{gap:20px;margin:20px 0 24px}
   #intro .row button{flex:1 1 100%}main:has(#test:not([hidden])),main:has(#mos:not([hidden])){padding-top:8px}
   #top,#mtop{gap:14px}#say,#msay{min-height:0;margin:14px 0}#line,#mline{font-size:20px;line-height:1.5}#en{font-size:14px;line-height:1.4}
