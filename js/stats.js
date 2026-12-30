@@ -7,13 +7,12 @@
 //   voices: {sentence: female or male}}, where a sentence id also names its voice
 const MIN_LISTENERS = 8;
 
-// Student t quantile: numeric integration of the density, then bisection.
+// Student t quantile: with x = sqrt(df) tan(u) the density becomes cos(u) ** (df - 1) on a finite range, so no tail is cut off. Then bisection.
 function tQuantile(p, df) {
-  const pdf = x => (1 + x * x / df) ** (-(df + 1) / 2), area = (a, b, k = 2000) => { let s = 0; const h = (b - a) / k; for (let i = 0; i < k; i++) s += pdf(a + (i + .5) * h); return s * h };
-  const half = area(0, 40, 8000);
-  let lo = 0, hi = 40;
-  for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; .5 + .5 * area(0, mid) / half < p ? lo = mid : hi = mid; }
-  return lo;
+  const area = (to, k = 2000) => { let s = 0; const h = to / k; for (let i = 0; i < k; i++) s += Math.cos((i + .5) * h) ** (df - 1); return s * h }, half = area(Math.PI / 2);
+  let lo = 0, hi = Math.PI / 2;
+  for (let i = 0; i < 40; i++) { const mid = (lo + hi) / 2; .5 + .5 * area(mid) / half < p ? lo = mid : hi = mid; }
+  return Math.sqrt(df) * Math.tan(lo);
 }
 
 function analyse(docs, key, { everything = false, only = () => true, who: just = null, reps = 1000, rand = Math.random, tests = 1 } = {}) {
@@ -135,6 +134,17 @@ function wordErrors(asr, key, only = () => true, reps = 1000, rand = Math.random
   })).sort((x, y) => x.wer - y.wer);
 }
 
+// Krippendorff's alpha for ordered answers from 0 to k - 1. units: for each clip or pair of clips, the answers it got.
+// 1 is full agreement, 0 is chance. Listeners who gave no answer are allowed.
+function krippendorff(units, k = 5) {
+  const O = Array.from({ length: k }, () => new Float64Array(k));
+  for (const u of units) if (u.length > 1) u.forEach((a, i) => u.forEach((b, j) => { if (i !== j) O[a][b] += 1 / (u.length - 1) }));
+  const c = O.map(l => l.reduce((s, e) => s + e, 0)), all = c.reduce((s, e) => s + e, 0); if (!(all > 1)) return null;
+  const d = (i, j) => { const [a, b] = i < j ? [i, j] : [j, i]; let s = 0; for (let g = a; g <= b; g++) s += c[g]; return (s - (c[a] + c[b]) / 2) ** 2 };
+  let seen = 0, chance = 0; for (let i = 0; i < k; i++) for (let j = 0; j < k; j++) if (i !== j) { seen += O[i][j] * d(i, j); chance += c[i] * c[j] * d(i, j) }
+  return chance ? 1 - (all - 1) * seen / chance : null;
+}
+
 // The figures a paper needs for one pair of models. rows: counted comparisons, from analyse.
 //   p: exact two-sided sign-flip test on the mean preference of each listener, so many answers by one person count once.
 //   binomial: exact two-sided test on single answers without ties. It treats them as independent, which they are not.
@@ -151,14 +161,7 @@ function paper(rows, x, y, rand = Math.random) {
     if (m <= 16) { for (let i = 0; i < 2 ** m; i++) { let s = 0; for (let j = 0; j < m; j++) s += i >> j & 1 ? each[j] : -each[j]; if (Math.abs(s) >= real) hit++ } p = hit / 2 ** m }
     else { const N = 50000; for (let i = 0; i < N; i++) { let s = 0; for (const e of each) s += rand() < .5 ? e : -e; if (Math.abs(s) >= real) hit++ } p = (hit + 1) / (N + 1) }
   }
-  const O = Array.from({ length: 5 }, () => new Float64Array(5));
-  for (const u of Object.values(Object.groupBy(own, r => r.unit))) if (u.length > 1) u.forEach((a, i) => u.forEach((b, j) => { if (i !== j) O[a.v + 2][b.v + 2] += 1 / (u.length - 1) }));
-  const c = O.map(l => l.reduce((s, e) => s + e, 0)), all = c.reduce((s, e) => s + e, 0);
-  if (all > 1) {
-    const d = (i, j) => { const [a, b] = i < j ? [i, j] : [j, i]; let s = 0; for (let g = a; g <= b; g++) s += c[g]; return (s - (c[a] + c[b]) / 2) ** 2 };
-    let seen = 0, chance = 0; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) if (i !== j) { seen += O[i][j] * d(i, j); chance += c[i] * c[j] * d(i, j) }
-    if (chance) alpha = 1 - (all - 1) * seen / chance;
-  }
+  alpha = krippendorff(Object.values(Object.groupBy(own, r => r.unit)).map(u => u.map(r => r.v + 2)));
   return { n, listeners: m, win, tie: n - k, lose, share: n ? (win + (n - k) / 2) / n : null, favour: each.filter(e => e > 0).length, p, binomial, alpha };
 }
 
@@ -179,8 +182,20 @@ function ranks(arr) {
   return [...out];
 }
 function spearman(xs, ys) { return xs.length < 3 ? null : pearson(ranks(xs), ranks(ys)); }
+// 95% interval of a rank correlation over n clips, from Fisher's z with the variance 1.06 / (n - 3).
+function rankRange(rho, n) { if (rho == null || n < 5 || Math.abs(rho) > .9999) return null; const z = Math.atanh(rho), h = 1.96 * Math.sqrt(1.06 / (n - 3)); return [Math.tanh(z - h), Math.tanh(z + h)]; }
 
-function analyseMos(docs, key, { everything = false, who: just = null, reps = 1000, rand = Math.random } = {}) {
+// Is voice x scored higher than voice y? Each listener counts once, with the difference between their two averages.
+// A t interval over listeners, widened (Bonferroni) for the number of pairs of voices that are compared.
+function mosGap(rows, x, y, tests = 1) {
+  const mean = l => l.reduce((a, b) => a + b, 0) / l.length, of = (l, s) => l.filter(r => r.system === s).map(r => r.r);
+  const each = Object.values(Object.groupBy(rows, r => r.listener)).map(l => [of(l, x), of(l, y)]).filter(([a, b]) => a.length && b.length).map(([a, b]) => mean(a) - mean(b)), n = each.length; if (!n) return null;
+  const by = mean(each); if (n < 3) return { by, ci: null, listeners: n, clear: false };
+  const half = tQuantile(1 - .025 / tests, n - 1) * Math.sqrt(each.reduce((s, d) => s + (d - by) ** 2, 0) / (n - 1) / n);
+  return { by, ci: [by - half, by + half], listeners: n, clear: n >= MIN_LISTENERS && by - half > 0 };
+}
+
+function analyseMos(docs, key, { everything = false, who: just = null, reps = 10000, rand = Math.random } = {}) {
   const meta = key?.mos || {};
   const rows = [], people = [];
   for (const doc of docs) for (const [sid, s] of Object.entries(doc.sessions || {})) {
@@ -188,10 +203,10 @@ function analyseMos(docs, key, { everything = false, who: just = null, reps = 10
     const who = `${doc.id}|${(s.name || '').trim().toLowerCase()}`;
     if (just && who !== just) continue;
     const keep = everything || (!s.after && s.level !== 'some');
-    people.push({ who, session: sid, name: s.name || '', lang: s.lang || 'am', started: s.started || '', done: !!s.done, answers: s.ans.length, after: !!s.after });
+    people.push({ who, session: sid, name: s.name || '', lang: s.lang || 'am', level: s.level || '', gear: s.gear || '', started: s.started || '', done: !!s.done, answers: s.ans.length, after: !!s.after, why: s.after ? 'after' : s.level === 'some' ? 'notFluent' : 'kept' });
     if (!keep) continue;
     const seen = new Set();
-    for (const t of s.ans) {
+    for (const [at, t] of s.ans.entries()) {
       if (!t || typeof t.c !== 'string' || ![1, 2, 3, 4, 5].includes(t.r) || seen.has(t.c)) continue;
       seen.add(t.c);
       const m = meta[t.c]; if (!m) continue;
@@ -199,7 +214,7 @@ function analyseMos(docs, key, { everything = false, who: just = null, reps = 10
         listener: who, name: s.name || '', level: s.level || '', gear: s.gear || '', session: sid, started: s.started || '', done: !!s.done,
         lang: m.lang || s.lang || 'am', clip: t.c, system: m.system, system_name: m.system_name || m.system,
         source_id: m.source_id || '', r: t.r, utmos22: m.utmos22, squim: m.squim,
-        plays: t.plays || null, ms: t.ms || null,
+        plays: t.plays || null, ms: t.ms || null, at, faults: t.t || [], note: t.n || '',
       });
     }
   }
@@ -214,22 +229,20 @@ function analyseMos(docs, key, { everything = false, who: just = null, reps = 10
       const byPerson = Object.values(Object.groupBy(srows, r => r.listener));
       let ci = null;
       if (byPerson.length >= 3 && reps > 0) {
-        const bs = [];
+        const bs = new Float64Array(reps), of = byPerson.map(l => [l.reduce((a, r) => a + r.r, 0), l.length]);
         for (let k = 0; k < reps; k++) {
           let sum = 0, cnt = 0;
-          for (let m = 0; m < byPerson.length; m++) {
-            for (const r of byPerson[Math.floor(rand() * byPerson.length)]) { sum += r.r; cnt++; }
-          }
-          if (cnt) bs.push(sum / cnt);
+          for (let m = 0; m < of.length; m++) { const [s, n] = of[Math.floor(rand() * of.length)]; sum += s; cnt += n; }
+          bs[k] = sum / cnt;
         }
-        bs.sort((a, b) => a - b);
+        bs.sort();
         ci = [bs[Math.floor(.025 * bs.length)], bs[Math.floor(.975 * bs.length)]];
       }
       const uclips = [...new Map(srows.map(r => [r.clip, r])).values()];
       const ut = uclips.map(r => r.utmos22).filter(v => typeof v === 'number');
       const sq = uclips.map(r => r.squim).filter(v => typeof v === 'number');
       return {
-        id: sys, name: srows[0].system_name, mean, ci, n: srows.length, listeners: byPerson.length, clips: uclips.length,
+        id: sys, name: srows[0].system_name, mean, ci, spread: [1, 2, 3, 4, 5].map(v => srows.filter(r => r.r === v).length), n: srows.length, listeners: byPerson.length, clips: uclips.length,
         utmos22: ut.length ? ut.reduce((a, b) => a + b, 0) / ut.length : null,
         squim: sq.length ? sq.reduce((a, b) => a + b, 0) / sq.length : null,
       };
@@ -243,6 +256,7 @@ function analyseMos(docs, key, { everything = false, who: just = null, reps = 10
     const validS = clips.filter(c => typeof c.squim === 'number');
     byLang[lang] = {
       lang, listeners: lwho.length, ratings: lrows.length, systems, clips,
+      alpha: krippendorff(Object.values(Object.groupBy(lrows, r => r.clip)).map(u => u.map(r => r.r - 1))),
       corr: {
         utmos_pearson: pearson(validU.map(c => c.human_mos), validU.map(c => c.utmos22)),
         utmos_spearman: spearman(validU.map(c => c.human_mos), validU.map(c => c.utmos22)),
@@ -254,4 +268,4 @@ function analyseMos(docs, key, { everything = false, who: just = null, reps = 10
   }
   return { rows, people, byLang };
 }
-if (typeof module !== 'undefined') module.exports = { analyse, analyseMos, paper, wordErrors, tQuantile, MIN_LISTENERS };
+if (typeof module !== 'undefined') module.exports = { analyse, analyseMos, mosGap, paper, wordErrors, krippendorff, rankRange, tQuantile, MIN_LISTENERS };

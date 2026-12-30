@@ -1,139 +1,217 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <title>Voice Listening Test</title>
-<meta name="claude:search" content="A blind listening test for Amharic and Afaan Oromo speech. Listeners enter a unique username, follow step-by-step instructions to rate single voices from 1 to 5, and compare A vs B voice pairs for naturalness. Answers save automatically to Firebase. Editors get a password-locked analytics dashboard with per-test and whole-test CSV, JSON and LaTeX exports.">
+<meta name="claude:search" content="A blind listening test for Amharic and Afaan Oromo speech. Listeners enter a unique username, score single voices from 1 to 5, and compare pairs of voices, A and B, for naturalness. Answers save automatically to Firebase. Editors get a password-locked dashboard with CSV, JSON and LaTeX exports.">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;400;500;600;700&family=Noto+Serif+Ethiopic:wght@400;500&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600&display=swap">
 <script>document.documentElement.dataset.theme = (() => { try { return localStorage.getItem('tts-theme') === 'dark' ? 'dark' : 'light' } catch { return 'light' } })()</script>
-<link rel="stylesheet" href="css/style.css">
-<link rel="stylesheet" href="css/dashboard.css">
-</head><body>
+<!-- Change the number after ?v= whenever a file in css/ or js/ changes, so that nobody gets an old one with the new page. -->
+<link rel="stylesheet" href="css/style.css?v=20261230b">
+<link rel="stylesheet" href="css/dashboard.css?v=20261230b">
+</head><body data-at="intro">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-home" viewBox="0 0 20 20"><path d="M3 9l7-6 7 6v8h-5v-5H8v5H3z"/></symbol>
+<symbol id="i-grid" viewBox="0 0 20 20"><rect x="3" y="3" width="5.5" height="5.5" rx="1"/><rect x="11.5" y="3" width="5.5" height="5.5" rx="1"/><rect x="3" y="11.5" width="5.5" height="5.5" rx="1"/><rect x="11.5" y="11.5" width="5.5" height="5.5" rx="1"/></symbol>
+<symbol id="i-list" viewBox="0 0 20 20"><path d="M4 5h12M4 10h12M4 15h12"/></symbol>
+<symbol id="i-flag" viewBox="0 0 20 20"><path d="M5 17V3M5 4h9l-2 3.5 2 3.5H5"/></symbol>
+<symbol id="i-left" viewBox="0 0 20 20"><path d="M12 4l-6 6 6 6"/></symbol>
+<symbol id="i-right" viewBox="0 0 20 20"><path d="M8 4l6 6-6 6"/></symbol>
+<symbol id="i-down" viewBox="0 0 20 20"><path d="M5 8l5 5 5-5"/></symbol>
+<symbol id="i-check" viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></symbol>
+<symbol id="i-play" viewBox="0 0 20 20"><path d="M6 4v12l10-6z" fill="currentColor"/></symbol>
+<symbol id="i-pause" viewBox="0 0 20 20"><path d="M7 4.5v11M13 4.5v11" stroke-width="3"/></symbol>
+<symbol id="i-stop" viewBox="0 0 20 20"><rect x="5" y="5" width="10" height="10" rx="1.5" fill="currentColor"/></symbol>
+<symbol id="i-book" viewBox="0 0 20 20"><path d="M4 4h4.5A1.5 1.5 0 0 1 10 5.5 1.5 1.5 0 0 1 11.5 4H16v11h-4.5A1.5 1.5 0 0 0 10 16.5 1.5 1.5 0 0 0 8.5 15H4z"/><path d="M10 5.5v11"/></symbol>
+<symbol id="i-keys" viewBox="0 0 20 20"><rect x="2" y="5" width="16" height="10" rx="2"/><path d="M5 8.5h.1M8.3 8.5h.1M11.6 8.5h.1M15 8.5h.1M6.5 12h7"/></symbol>
+<symbol id="i-moon" viewBox="0 0 20 20"><path d="M16 11.5A6.5 6.5 0 0 1 8.5 4a6.5 6.5 0 1 0 7.5 7.5z"/></symbol>
+<symbol id="i-sun" viewBox="0 0 20 20"><circle cx="10" cy="10" r="3.2"/><path d="M10 2.5v2M10 15.5v2M2.5 10h2M15.5 10h2M4.7 4.7l1.4 1.4M13.9 13.9l1.4 1.4M4.7 15.3l1.4-1.4M13.9 6.1l1.4-1.4"/></symbol>
+<symbol id="i-save" viewBox="0 0 20 20"><path d="M10 3v9M6 8.5l4 4 4-4M4 16.5h12"/></symbol>
+<symbol id="i-up" viewBox="0 0 20 20"><path d="M10 13V4M6 7.5l4-4 4 4M4 16.5h12"/></symbol>
+<symbol id="i-users" viewBox="0 0 20 20"><circle cx="7.5" cy="7" r="3"/><path d="M2 16c.5-3 2.5-4.5 5.5-4.5S12.5 13 13 16M13 4.2a3 3 0 0 1 0 5.6M15 11.8c1.7.6 2.7 2 3 4.2"/></symbol>
+<symbol id="i-chart" viewBox="0 0 20 20"><path d="M4 16V9M10 16V4M16 16v-5"/></symbol>
+<symbol id="i-scale" viewBox="0 0 20 20"><path d="M10 3v14M6.5 17h7M4 6.5l12-1M4 6.5l-2 5h4zM16 5.5l-2 5h4z"/></symbol>
+<symbol id="i-star" viewBox="0 0 20 20"><path d="M10 3l2.2 4.6 5 .7-3.6 3.5.9 5L10 14.4l-4.5 2.4.9-5L2.8 8.3l5-.7z"/></symbol>
+<symbol id="i-sound" viewBox="0 0 20 20"><path d="M4 8v4h3l4 3V5L7 8z"/><path d="M14 7.5a3.5 3.5 0 0 1 0 5M16 5a7 7 0 0 1 0 10"/></symbol>
+<symbol id="i-msg" viewBox="0 0 20 20"><path d="M3 4h14v10H9l-4 3v-3H3z"/></symbol>
+<symbol id="i-tune" viewBox="0 0 20 20"><path d="M4 6h7M15 6h1M4 14h1M9 14h7"/><circle cx="13" cy="6" r="2"/><circle cx="7" cy="14" r="2"/></symbol>
+<symbol id="i-search" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5"/><path d="M13 13l4 4"/></symbol>
+<symbol id="i-refresh" viewBox="0 0 20 20"><path d="M16 10a6 6 0 1 1-1.8-4.3M16 3.5V7h-3.5"/></symbol>
+<symbol id="i-lock" viewBox="0 0 20 20"><rect x="4" y="9" width="12" height="8" rx="1.5"/><path d="M7 9V6.5a3 3 0 0 1 6 0V9"/></symbol>
+<symbol id="i-warn" viewBox="0 0 20 20"><path d="M10 3l8 14H2z"/><path d="M10 8v4M10 14.6v.1"/></symbol>
+<symbol id="i-plus" viewBox="0 0 20 20"><path d="M10 4v12M4 10h12"/></symbol>
+<symbol id="i-copy" viewBox="0 0 20 20"><rect x="7" y="7" width="9.5" height="9.5" rx="1.5"/><path d="M13 7V4.5A1.5 1.5 0 0 0 11.5 3h-7A1.5 1.5 0 0 0 3 4.5v7A1.5 1.5 0 0 0 4.5 13H7"/></symbol>
+<symbol id="i-x" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15"/></symbol>
+<symbol id="i-out" viewBox="0 0 20 20"><path d="M8 4H4v12h4M8 10h9M13.5 6.5L17 10l-3.5 3.5"/></symbol>
+<symbol id="i-clock" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M10 6v4l3 2"/></symbol>
+<symbol id="i-table" viewBox="0 0 20 20"><rect x="3" y="4" width="14" height="12" rx="1.5"/><path d="M3 8.5h14M3 12.5h14M8 8.5V16"/></symbol>
+</defs></svg>
 <div id="banner" role="status" hidden></div>
-<header id="appbar"><button id="home" hidden><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 9.2 10 3l7 6.2V17h-4.6v-4.6H7.6V17H3z"/></svg>Home</button><span id="pos"></span><span id="saved" role="status"></span><button id="theme"></button></header>
-<main>
-<section id="intro">
-  <h1 id="introTitle">Voice Listening Test</h1>
-  <p class="native-sub" id="introNative"></p>
-  <ol id="how">
-    <li><b>Listen</b><span>Use headphones in a quiet room, and hear each clip to the end.</span></li>
-    <li><b>Choose</b><span>Rate one voice from 1 to 5, or pick the more natural of two.</span></li>
-    <li><b>Go on</b><span>Every answer saves by itself. Stop at any time and come back on this device.</span></li>
-  </ol>
-  <p class="mut">Judge how natural <span id="sameLang">each voice</span> sounds, not whether you like the voice or the topic.</p>
-  <div id="introPlan" class="plan-box" hidden></div>
-  <div class="ask">
-    <fieldset id="f_lang" hidden><legend>Choose your language</legend><div class="pills" id="langs"></div></fieldset>
-    <div id="who">
-      <label for="name" id="nameLabel">Choose a unique username</label>
-      <input type="text" id="name" maxlength="60" placeholder="e.g. dawit94 or selam_aa" autocomplete="off" autocapitalize="none" spellcheck="false">
-      <p class="mut small" id="nameHint" style="margin:6px 0 0">At least 2 characters. Type the same one on this device to carry on later.</p>
-    </div>
-    <fieldset id="f_level"><legend><span id="levelQ">How well do you speak it?</span> <span class="mut">(optional)</span></legend><div class="pills">
-      <label><input type="radio" name="level" value="native">Native speaker</label>
-      <label><input type="radio" name="level" value="fluent">Fluent, not native</label>
-      <label><input type="radio" name="level" value="some">Some or none</label></div></fieldset>
-    <fieldset id="f_gear"><legend>What are you listening on? <span class="mut">(optional)</span></legend><div class="pills">
-      <label><input type="radio" name="gear" value="headphones">Headphones</label>
-      <label><input type="radio" name="gear" value="speakers">Computer speakers</label>
-      <label><input type="radio" name="gear" value="phone">Phone speaker</label></div></fieldset>
+<header id="appbar">
+  <button id="home" class="ghost" hidden><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></button><span class="sep" aria-hidden="true"></span>
+  <strong id="brand">Voice test</strong>
+  <nav id="crumb" aria-label="Where you are" hidden><span id="crumbLang"></span><span aria-hidden="true">/</span><strong id="crumbPart"></strong></nav>
+  <strong id="pos"></strong>
+  <div class="right">
+    <span id="saved" role="status"></span>
+    <button class="icon phone work" data-flag aria-pressed="false" aria-label="Flag for later"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-flag"/></svg></button>
+    <button id="toJson" class="btn myjson" title="Save my answers as a JSON file" aria-label="Save my answers as JSON" hidden><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-save"/></svg><span>Save as JSON</span></button>
+    <button id="toGuide" class="btn"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-book"/></svg><span>Guidelines</span></button>
+    <div class="pop work"><button id="toKeys" class="icon" aria-label="Keyboard shortcuts" title="Keyboard shortcuts" aria-expanded="false" aria-controls="keys"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-keys"/></svg></button><div id="keys" hidden></div></div>
+    <button class="icon themer"></button>
+    <button id="whoami" class="ghost" aria-label="Your page"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-users"/></svg><span id="whoName"></span></button>
+    <button id="menu" class="icon phone work" data-sheet="side" aria-label="All clips and parts"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-list"/></svg></button>
   </div>
-  <div class="row"><button class="go" id="start" disabled>Continue to Test Parts →</button><button id="vol">Test my sound</button><span class="mut small" id="need" role="status">Enter a unique username to start.</span></div>
+  <span id="topline" aria-hidden="true"><i></i></span>
+</header>
+<div id="net" role="status" hidden><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-warn"/></svg><p><b>Your last answers are not online yet.</b> Carry on. They are kept on this device and go up by themselves.</p><button class="btn sm" id="netTry"><svg class="ic" width="14" height="14" aria-hidden="true"><use href="#i-refresh"/></svg>Try again</button><button class="btn sm myjson"><svg class="ic" width="14" height="14" aria-hidden="true"><use href="#i-save"/></svg><span>Save as JSON</span></button></div>
+<main>
+
+<section id="intro" class="page">
+  <h1 id="introTitle">Listen to voices and say which sound natural</h1>
+  <p id="introNative" class="mut"></p>
+  <div class="cols">
+    <div class="card form">
+      <fieldset id="f_lang" hidden><legend>Which language will you listen to?</legend><div class="picks" id="langs"></div></fieldset>
+      <div class="fld"><label for="name">Username</label>
+        <input type="text" id="name" maxlength="60" placeholder="e.g. dawit94 or selam_aa" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="nameHint">
+        <small id="nameHint">Choose any name. Use the same one on this device to carry on later.</small></div>
+      <fieldset id="f_level"><legend><span id="levelQ">How well do you speak it?</span> <small>Optional</small></legend><div class="picks"><label><input type="radio" name="level" value="native"><span class="f">First language</span></label><label><input type="radio" name="level" value="fluent"><span class="f">Fluently</span></label><label><input type="radio" name="level" value="some"><span class="f">A little or not at all</span></label></div></fieldset>
+      <fieldset id="f_gear"><legend>What are you listening on? <small>Optional</small></legend><div class="picks"><label><input type="radio" name="gear" value="headphones"><span class="f">Headphones</span></label><label><input type="radio" name="gear" value="speakers"><span class="f">Speakers</span></label><label><input type="radio" name="gear" value="phone"><span class="f">Phone speaker</span></label></div></fieldset>
+      <div class="row"><button class="go big" id="start" disabled>Start</button><small id="need" role="status">Enter a username to start.</small></div>
+      <small id="privacy">Your username and your answers are saved online for this research study. Your voice is not recorded.</small>
+    </div>
+    <div class="stack">
+      <section class="card" id="sound"><h2>Test your sound</h2><p class="mut">Play the tones and set the volume so that you hear them well. Then leave it there.</p>
+        <div class="voice"><button class="btn play" id="vol"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-play"/></svg><span>Play</span></button><span class="track"><i id="volBar"></i></span></div>
+        <fieldset id="volAsk" hidden><legend>How many tones did you hear?</legend><div class="picks"><label><input type="radio" name="tones" value="2"><span class="f">2</span></label><label><input type="radio" name="tones" value="3"><span class="f">3</span></label><label><input type="radio" name="tones" value="4"><span class="f">4</span></label><label><input type="radio" name="tones" value="5"><span class="f">5</span></label></div></fieldset>
+        <p id="volSays" role="status"></p></section>
+      <section class="card"><h2>How it works</h2><ol class="how"><li><i class="num on">1</i><span><b>Listen</b><small>Play each clip to the end. Play it again if you like.</small></span></li><li><i class="num on">2</i><span><b>Choose</b><small>Score how natural it sounds, or say which of two voices is better.</small></span></li><li><i class="num on">3</i><span><b>Next</b><small>Every answer is saved. Stop at any time and carry on later.</small></span></li></ol><p class="mut" id="introPlan"></p></section>
+    </div>
+  </div>
+  <button class="text" id="toResults" hidden>Dashboard</button>
 </section>
 
-<section id="hub" hidden>
-  <h1 id="hubTitle">Your test parts</h1>
-  <p id="hubSave" role="status"></p>
+<section id="hub" class="page" hidden>
+  <div class="phead"><div><h1 id="hubTitle">Your tasks</h1><p class="mut total"></p></div><label id="hubLangBox">Language <select id="hubLang"></select></label></div>
   <div class="tasklist"></div>
-  <p class="row"><button class="myjson" hidden>Save my answers (JSON)</button><button id="hubOther">Switch username</button></p>
-  <p class="mut small myjson" hidden>The file is a copy for you. You can also send it to the person who invited you.</p>
+  <div class="cards">
+    <section class="card"><h2>Your answers</h2><p id="hubSave" role="status"></p><p class="mut myjson" hidden>You can also keep a copy, or send it to the person who invited you.</p><div class="row"><button class="btn myjson" hidden><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-save"/></svg><span>Save as JSON</span></button><button class="btn mycode" hidden><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy as a code</span></button></div></section>
+    <section class="card" id="flagCard" hidden><h2>Flagged for later</h2><ul class="flags" id="flagList"></ul></section>
+    <section class="card"><h2>You</h2><dl id="youAre"></dl><div class="row"><button class="btn" id="hubEdit">Change</button><button class="btn" id="hubOther"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-out"/></svg>Switch user</button></div></section>
+  </div>
+</section>
+
+<section id="guide" class="page" hidden>
+  <div class="ghead"><button class="btn" id="guideBack"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-left"/></svg><span>Back</span></button><h1>Guidelines</h1></div>
+  <div class="gcols">
+    <nav class="card toc" aria-label="On this page"><a href="#g-do">What to do</a><a href="#g-five">The scores from 1 to 5</a><a href="#g-ab">Comparing A and B</a><a href="#g-problems">Problems you can mark</a><a href="#g-judge">What not to judge</a><a href="#g-help">If something goes wrong</a></nav>
+    <div class="stack">
+      <section class="card" id="g-do"><h2>What to do</h2><ol class="how"><li><i class="num on">1</i><span><b>Play the clip to the end</b><small>You can play it as often as you like.</small></span></li><li><i class="num on">2</i><span><b>Give it a score, or choose between A and B</b><small>Trust your first feeling. There is no right answer.</small></span></li><li><i class="num on">3</i><span><b>Mark a problem if you hear one</b><small>This is optional, but it helps a lot.</small></span></li></ol></section>
+      <section class="card" id="g-five"><h2>Part 1: the scores from 1 to 5</h2><table class="t"><thead><tr><th scope="col">Score</th><th scope="col">When to give it</th></tr></thead><tbody><tr><th scope="row">5, Human-like</th><td>You could believe that a person is speaking.</td></tr><tr><th scope="row">4, Natural</th><td>It sounds good, with one small thing that is not quite right.</td></tr><tr><th scope="row">3, Fair</th><td>You understand everything, but it is clearly a computer voice.</td></tr><tr><th scope="row">2, Unnatural</th><td>It is tiring to listen to, or parts of it are hard to follow.</td></tr><tr><th scope="row">1, Very unnatural</th><td>It sounds broken, or you cannot follow it.</td></tr></tbody></table></section>
+      <section class="card" id="g-ab"><h2><span id="gParts">Parts 2 to 4</span>: comparing A and B</h2><table class="t"><thead><tr><th scope="col">Answer</th><th scope="col">When to choose it</th></tr></thead><tbody><tr><th scope="row">A or B much better</th><td>You noticed it at once.</td></tr><tr><th scope="row">A or B slightly better</th><td>You had to listen closely, but one is better.</td></tr><tr><th scope="row">No difference</th><td>Both are equally good, or equally bad.</td></tr></tbody></table></section>
+      <section class="card" id="g-problems"><h2>Problems you can mark</h2><table class="t"><thead><tr><th scope="col">Problem</th><th scope="col">What it means</th></tr></thead><tbody><tr><th scope="row">Wrong or missing word</th><td>A word is changed, added or left out.</td></tr><tr><th scope="row">Number read wrong</th><td>A time, a price, a date or a phone number is not said the way people say it.</td></tr><tr><th scope="row">Sound too short or long</th><td>A doubled sound is said short, or a short one is doubled.<span id="gAm"> <span lang="am">አለ</span> can mean “he said” or “there is”, and only this tells them apart.</span></td></tr><tr><th scope="row">Robotic or flat</th><td>It has no melody, or it sounds like a machine.</td></tr><tr><th scope="row">Odd pauses or speed</th><td>It stops in the wrong place, rushes or drags.</td></tr><tr><th scope="row">Noise or glitch</th><td>You hear a click, a buzz or a cut.</td></tr></tbody></table></section>
+      <section class="card" id="g-judge"><h2>What not to judge</h2><p>How loud the clip is, whether it is a woman or a man, and whether you agree with the sentence. Only how natural the voice sounds.</p></section>
+      <section class="card" id="g-help"><h2>If something goes wrong</h2><table class="t"><thead><tr><th scope="col">What happens</th><th scope="col">What to do</th></tr></thead><tbody><tr><th scope="row">You chose the wrong answer</th><td>Go back and choose again. The last answer counts.</td></tr><tr><th scope="row">You are not sure</th><td>Flag it and go on. You find it again under Flagged.</td></tr><tr><th scope="row">The clip does not play</th><td>Check your internet, then play it again.</td></tr><tr><th scope="row">You have to stop</th><td>Just close the page. Use the same username on this device to carry on.</td></tr></tbody></table></section>
+    </div>
+  </div>
 </section>
 
 <div id="work" hidden>
-<aside id="side" aria-label="Progress">
-  <div class="shead"><b id="sTitle"></b><span id="sCount"></span></div>
-  <div class="pbar"><i id="sBar"></i></div>
-  <div id="cells"></div>
-  <p class="skey"><span><i class="ok"></i>Done</span><span><i class="half"></i>Started</span><span><i></i>Not yet</span></p>
-  <div class="sidemore">
-    <h2>All parts</h2><div id="parts"></div>
-    <label class="check"><input type="checkbox" id="auto">Play the next one by itself</label>
-    <p id="keys"></p>
-  </div>
+<aside id="side" class="sheet" aria-label="All parts and clips">
+  <div class="sheet-head"><button class="icon" data-sheet="" aria-label="Close"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-left"/></svg></button><b id="sideName"></b><button class="icon themer"></button></div>
+  <div class="shead"><b id="allDone"></b><small id="allLeft"></small></div><div class="pbar"><i id="allBar"></i></div>
+  <div id="parts"></div>
+  <div class="sub"><h2 id="sTitle"></h2><small id="sCount"></small></div>
+  <div class="seg3" id="filter" role="group" aria-label="Show"><button data-f="all">All</button><button data-f="todo">To do</button><button data-f="flag">Flagged</button></div>
+  <div id="cells"></div><p id="noCells" class="mut" hidden></p>
+  <p class="skey"><span><i class="ok"></i>Done</span><span><i class="half"></i>Started</span><span><i></i>To do</span><span><i class="now"></i>You are here</span></p>
+  <div class="phone extra"><label class="check"><input type="checkbox" data-set="auto">Play the next one automatically</label><label class="check" id="nextBox"><input type="checkbox" data-set="next">Go on after a score</label><div class="row"><button class="btn" data-guide><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-book"/></svg>Guidelines</button><button class="btn myjson" hidden><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-save"/></svg><span>Save as JSON</span></button></div></div>
+  <div class="sheet-foot"><button class="go" data-sheet="" id="sideGo"></button></div>
 </aside>
-<section id="mos" hidden>
-  <ol class="steps3" id="msteps"><li id="ms1">Listen</li><li id="ms2">Rate</li><li id="ms3">Next</li></ol>
-  <div id="msay"><p id="mline" lang="am"></p></div>
-  <div id="one"></div>
-  <fieldset id="mscale"><legend id="mq">How natural and human-like does this voice sound?</legend><p class="q-native" id="mqNative"></p><div id="mopts"></div></fieldset>
-  <div class="foot"><button id="mprev">Back</button><p id="mhint" role="status"></p><button class="go" id="mnext">Play clip</button></div>
+
+<section id="mos" class="mid" hidden>
+  <div class="strip"><h1 class="posn"></h1><button class="icon" data-step="-1" aria-label="Previous clip" title="Previous clip"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-left"/></svg></button><button class="icon" data-step="1" aria-label="Following clip" title="Following clip"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-right"/></svg></button>
+    <label class="check"><input type="checkbox" data-set="auto">Play automatically</label><label class="check"><input type="checkbox" data-set="next">Go on after a score</label><button class="btn" data-flag aria-pressed="false"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-flag"/></svg><span>Flag for later</span></button></div>
+  <div class="body">
+    <section class="card"><div class="ch"><i class="num" id="mn1">1</i><h2>Listen to the clip</h2></div><div id="one"></div><p id="mline" class="sent" lang="am"></p></section>
+    <section class="card"><div class="ch"><i class="num" id="mn2">2</i><h2>Give it a score</h2><small class="desk">Press 1 to 5 on the keyboard</small></div>
+      <fieldset id="mscale"><legend><span id="mqNative" class="qn"></span><span id="mq" class="q">How natural and human-like does this voice sound?</span></legend><div id="mopts"></div></fieldset></section>
+    <button class="more" data-sheet="mprob"><span>What is wrong?</span><small id="mprobN">Optional</small><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-right"/></svg></button>
+    <section class="card sheet" id="mprob"><div class="sheet-head"><button class="icon" data-sheet="" aria-label="Close"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-left"/></svg></button><b>What is wrong with this clip?</b></div>
+      <div class="ch desk"><i class="num">3</i><h2>Is anything wrong with it?</h2><small>Optional</small></div>
+      <button class="btn replay phone" data-hear="mos"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-play"/></svg><span>Play the clip</span></button>
+      <div class="chips" id="mfaults" role="group" aria-label="Problems"></div>
+      <label class="note"><span class="phone">Comment</span><textarea id="mnote" rows="1" maxlength="600" placeholder="Comment, in any language" aria-label="Comment"></textarea></label>
+      <div class="sheet-foot"><button class="go" data-sheet="">Done</button></div></section>
+  </div>
+  <div class="foot"><button class="btn" id="mprev"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-left"/></svg><span>Back</span></button><p class="hint" id="mhint" role="status"></p><button class="ghost skip" data-skip>Skip for now</button><button class="go" id="mnext"><span>Play the clip</span><kbd>Enter</kbd></button></div>
 </section>
-<section id="test" hidden>
-  <ol class="steps3" id="tsteps"><li id="ts1">Listen to A and B</li><li id="ts2">Choose</li><li id="ts3">Next</li></ol>
-  <div id="say"><p id="line" lang="am"></p><p id="en"></p></div>
-  <div id="two"></div>
-  <fieldset id="scale"><legend id="q">Which voice sounds more natural?</legend><p class="q-native" id="qNative"></p><div id="opts"></div></fieldset>
-  <details id="fb"><summary>Add a comment on A or B (optional)</summary><div id="notes"></div></details>
-  <div class="foot"><button id="prev">Back</button><p id="hint" role="status"></p><button class="go" id="next">Next pair</button></div>
+
+<section id="test" class="mid" hidden>
+  <div class="strip"><h1 class="posn"></h1><button class="icon" data-step="-1" aria-label="Previous pair" title="Previous pair"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-left"/></svg></button><button class="icon" data-step="1" aria-label="Following pair" title="Following pair"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-right"/></svg></button>
+    <label class="check"><input type="checkbox" data-set="auto" id="auto">Play automatically</label><button class="btn" data-flag aria-pressed="false"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-flag"/></svg><span>Flag for later</span></button></div>
+  <div class="body">
+    <section class="card" id="say"><div class="ch"><small>Sentence</small><button class="btn sm" id="toEn" aria-pressed="true" hidden></button></div><p id="line" class="sent" lang="am"></p><p id="en" class="mut"></p></section>
+    <section class="card" id="two" aria-label="Voices"></section>
+    <section class="card"><fieldset id="scale"><legend><span id="qNative" class="qn"></span><span id="q" class="q">Which voice sounds more natural and more like a real person?</span></legend><div id="opts"></div></fieldset></section>
+    <button class="more" data-sheet="fb"><span>What is wrong?</span><small id="fbN">Optional</small><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-right"/></svg></button>
+  </div>
+  <div class="foot"><button class="btn" id="prev"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-left"/></svg><span>Back</span></button><p class="hint" id="hint" role="status"></p><button class="ghost skip" data-skip>Skip for now</button><button class="go" id="next"><span>Listen to both</span><kbd>Enter</kbd></button></div>
 </section>
+<aside id="fb" class="sheet" aria-label="What is wrong?" hidden>
+  <div class="sheet-head"><button class="icon" data-sheet="" aria-label="Close"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-left"/></svg></button><b>What is wrong with this pair?</b></div>
+  <div class="ch desk"><h2>What is wrong?</h2><small>Optional</small></div>
+  <div class="replays"><button class="btn replay" data-hear="0"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-play"/></svg><span>Play A</span></button><button class="btn replay" data-hear="1"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-play"/></svg><span>Play B</span></button></div>
+  <div id="notes"></div>
+  <div class="sheet-foot"><button class="go" data-sheet="">Done</button></div>
+</aside>
 </div>
 
-<section id="elsewhere" hidden>
+<section id="elsewhere" class="page" hidden><div class="card mid-card">
   <h1>The test is open in another tab</h1>
-  <p>Carry on there, so that no answer is lost. Everything so far is kept.</p>
-  <p><button class="go" onclick="location.reload()">Use this tab instead</button></p>
+  <p class="mut">Carry on there, so that no answer is lost. Everything so far is kept.</p>
+  <button class="go" onclick="location.reload()">Use this tab instead</button></div>
 </section>
 
-<section id="done" hidden>
-  <h1 id="thanks">Thank you</h1>
-  <p id="doneMsg" class="big-p"></p>
-  <div id="codeBox" hidden><textarea id="code" readonly aria-label="Your answer code"></textarea><p><button class="go" id="copy">Copy my answers</button></p></div>
-  <div class="tasklist"></div>
-  <p class="row"><button class="go" id="nextPart" hidden>Continue to next part →</button><button class="go" id="resume" hidden>Carry on</button><button class="myjson" hidden>Save my answers (JSON)</button><button id="more">Do another set</button><button id="other">Switch username</button><button id="see" hidden>See results</button></p>
+<section id="done" class="page" hidden>
+  <div class="dhd"><i class="num ok big"><svg class="ic" width="20" height="20" aria-hidden="true"><use href="#i-check"/></svg></i><div><h1 id="thanks">Thank you</h1><p id="doneMsg" class="mut" role="status"></p></div></div>
+  <div class="card stats" id="stats"></div>
+  <section class="card" id="codeBox" hidden><h2>Your answer code</h2><textarea id="code" readonly rows="4" aria-label="Your answer code"></textarea><button class="go" id="copy"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy my answers</span></button></section>
+  <section class="card" id="again" hidden><h2 id="againTitle"></h2><ul class="flags" id="againList"></ul></section>
+  <section class="card" id="keepCopy"><h2>Keep a copy</h2><p class="mut" id="keepWhy"></p><div class="row"><button class="btn myjson" hidden><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-save"/></svg><span>Save as JSON</span></button><button class="btn mycode" hidden><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-copy"/></svg><span>Copy as a code</span></button></div></section>
+  <div class="row"><button class="go big" id="nextPart" hidden></button><button class="go big" id="resume" hidden>Carry on</button><button class="btn big" id="review">See my answers</button><button class="btn big" id="more">Do another set</button><button class="btn big" id="otherLang" hidden></button><button class="ghost big" id="stopNow">Stop for today</button><button class="ghost big" id="other"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-out"/></svg>Switch user</button><button class="btn big" id="see" hidden>See results</button></div>
 </section>
 
 <section id="results" hidden>
-  <div id="gate"><h1>The dashboard is sealed</h1>
-    <p>Opening it shows which model is behind each clip. Do your own listening first: sets you start after this are marked and left out of the ranking.</p>
-    <form id="lock"><div id="userBox" hidden><label for="user" id="userLabel">Username</label><input type="text" id="user" maxlength="30" pattern="[A-Za-z0-9._\-]{3,30}" title="3 to 30 letters, numbers, dots or dashes" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
-      <div><label for="admin">Your username in the listening test, if you took it</label><input type="text" id="admin" maxlength="60" autocomplete="off"></div>
-      <div><label for="pw" id="pwLabel">Password</label><input type="password" id="pw" minlength="8" required autocomplete="current-password"></div>
-      <div id="pw2Box" hidden><label for="pw2">Password again</label><input type="password" id="pw2" autocomplete="new-password"></div>
-      <div id="oldBox" hidden><label for="old">Earlier dashboard password</label><input type="password" id="old" autocomplete="off"></div></form>
-    <p class="mut small" id="lockMsg" role="status"></p>
-    <p class="row"><button class="go" id="reveal" form="lock" disabled>Open the dashboard</button><button class="back">Back to the test</button></p></div>
+  <header class="dbar"><strong>Voice test dashboard</strong><div class="right"><small id="dWhen"></small><button class="btn opened" id="refresh"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-refresh"/></svg><span>Refresh</span></button><button class="icon themer"></button><button class="btn opened" id="lockNow"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-lock"/></svg><span>Lock</span></button><button class="btn back closed"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-left"/></svg>Back to the test</button></div></header>
+  <div id="gate"><div class="card"><i class="num big"><svg class="ic" width="18" height="18" aria-hidden="true"><use href="#i-lock"/></svg></i><h1>Open the dashboard</h1>
+    <p class="mut">It shows which model is behind each clip. If you also want to listen, do that first. Parts you start after opening it are left out of the results.</p>
+    <form id="lock"><div id="userBox" class="fld" hidden><label for="user" id="userLabel">Username</label><input type="text" id="user" maxlength="30" pattern="[A-Za-z0-9._\-]{3,30}" title="3 to 30 letters, numbers, dots or dashes" autocomplete="username" autocapitalize="none" spellcheck="false"></div>
+      <div class="fld"><label for="pw" id="pwLabel">Password</label><input type="password" id="pw" minlength="8" required autocomplete="current-password"></div>
+      <div id="pw2Box" class="fld" hidden><label for="pw2">Password again</label><input type="password" id="pw2" autocomplete="new-password"></div>
+      <div id="oldBox" class="fld" hidden><label for="old">Earlier dashboard password</label><input type="password" id="old" autocomplete="off"></div>
+      <div class="fld"><label for="admin">Your username in the listening test, if you took it</label><input type="text" id="admin" maxlength="60" autocomplete="off"></div></form>
+    <p class="mut" id="lockMsg" role="status"></p>
+    <button class="go big" id="reveal" form="lock" disabled>Open</button></div></div>
   <div id="open" hidden>
-    <div class="dash-topbar">
-      <div class="dash-brand">
-        <button class="text back">← Back to test</button>
-        <span class="dash-badge">ACL Analytics Dashboard</span>
-      </div>
-      <div class="dash-actions">
-        <button class="btn-chip" id="refresh">↻ Refresh</button>
-        <button class="btn-chip" data-csv="results">Results CSV</button>
-        <button class="btn-chip" data-csv="answers">Answers CSV</button>
-        <button class="btn-chip" data-csv="mos">MOS CSV</button>
-        <button class="btn-chip primary" data-json="all">Whole Test JSON</button>
+    <nav id="tabs" aria-label="Dashboard pages"></nav>
+    <div id="dmain">
+      <div class="dhead"><div><h1 id="vTitle">Results</h1><p class="mut" id="vSub"></p></div><div class="right"><div id="langPills" class="seg" role="group" aria-label="Language"></div><div id="vActs"></div></div></div>
+      <div id="filters"><label id="bTask">Part <select id="fTask"></select></label><label id="bWho">Listener <select id="fWho"></select></label><label id="bUse">Answers <select id="fUse"></select></label><label id="bVoice">Speaker <select id="fVoice"></select></label><label id="bKind">Sentences <select id="fKind"></select></label><button class="ghost" id="fClear" hidden>Clear</button></div>
+      <div id="dbody">
+        <form id="kits" class="card" hidden><h2><label for="kitsKey">Key for the newer tests</label></h2><p class="mut">They have a key of their own, in the file private/kits-key.txt where they were made. Paste it here once.</p><div class="row"><input type="text" id="kitsKey" autocomplete="off" spellcheck="false" required><button class="go">Open them</button></div><p id="kitsMsg" role="status"></p></form>
+        <section id="sum" class="card"><div><h2 id="verdict"></h2><p id="basis" class="mut" role="status"></p></div><div id="figs" class="figs"></div></section>
+        <div id="view"></div>
       </div>
     </div>
-    <form id="kits" hidden><label for="kitsKey">Key for the new tasks</label><p class="mut small">The new tasks have a key of their own, in the file private/kits-key.txt where they were made. Paste it here once.</p><div class="row"><input type="text" id="kitsKey" autocomplete="off" spellcheck="false" required><button class="go">Open them</button></div><p class="small" id="kitsMsg" role="status"></p></form>
-    <div class="dash-hero">
-      <div>
-        <h1 id="verdict"></h1>
-        <p id="basis" class="mut" role="status"></p>
-      </div>
-      <div id="langPills" class="lang-pills" role="group" aria-label="Filter by language"></div>
-    </div>
-    <div id="tabs" role="tablist" aria-label="Dashboard views"></div>
-    <div id="filters"><select id="fLang" aria-label="Language"></select><select id="fTask" aria-label="Test part"></select><select id="fWho" aria-label="Listener"></select><select id="fUse" aria-label="Which answers"></select><select id="fVoice" aria-label="Voice"></select><select id="fKind" aria-label="Kind of sentence"></select><button class="text" id="fClear" hidden>Clear filters</button></div>
-    <div id="view" role="tabpanel"></div><div id="tip" role="tooltip" hidden></div>
-    <div id="player" hidden><button id="plStop">Stop</button><div><span id="plName" class="small"></span><div id="plBar"><i></i></div></div></div>
+    <div id="tip" role="tooltip" hidden></div>
+    <div id="player" hidden><button class="btn" id="plStop"><svg class="ic" width="16" height="16" aria-hidden="true"><use href="#i-stop"/></svg>Stop</button><div><span id="plName"></span><div id="plBar"><i></i></div></div></div>
   </div>
 </section>
-<footer class="small mut" id="foot"><p id="privacy">Your username and answers are saved automatically online for this research study.</p><button class="text" id="toResults" hidden>Dashboard</button></footer>
 </main>
-<script src="js/stats.js"></script>
-<script src="js/sets.js"></script>
-<script src="js/dash.js"></script>
-<script src="js/cloud.js"></script>
-<script src="js/app.js"></script>
+<script src="js/stats.js?v=20261230b"></script>
+<script src="js/sets.js?v=20261230b"></script>
+<script src="js/dash.js?v=20261230b"></script>
+<script src="js/cloud.js?v=20261230b"></script>
+<script src="js/app.js?v=20261230b"></script>
 </body></html>

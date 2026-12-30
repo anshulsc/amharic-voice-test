@@ -4,13 +4,13 @@ A blind listening test for Amharic and Afaan Oromo speech. Listeners enter a uni
 
 **Take the test: [Amharic](https://anshulsc.github.io/amharic-voice-test/?lang=am) or [Afaan Oromo](https://anshulsc.github.io/amharic-voice-test/?lang=om)**
 
-Which system made each clip is hidden until the test is over; `data/box.json` and `data/kits.json` hold the answer keys encrypted. Answers are saved automatically in Firebase (Frankfurt), and the sealed dashboard (`#admin`) exports **Answers (CSV)**, **Results (CSV)**, and **MOS (CSV)** with live correlation metrics.
+Which system made each clip is hidden until the test is over; `data/box.json` and `data/kits.json` hold the answer keys encrypted. Answers are saved automatically in Firebase (Frankfurt), and the sealed dashboard (`#admin`) shows the results and exports everything as CSV, JSON and LaTeX.
 
 ## What is where
 
 | Path | What it is |
 |---|---|
-| `index.html`, `css/` | The page and its styles |
+| `index.html`, `css/` | The page and its styles (`style.css` for listeners, `dashboard.css` for the dashboard) |
 | `js/app.js` | The listening test: playing, answering, saving |
 | `js/dash.js` | The dashboard, at `#admin` |
 | `js/stats.js` | Ranking and word error statistics |
@@ -40,17 +40,22 @@ never committed, and nobody can read the answer key without it.
 
 Give each group its own link: `?lang=am` for Amharic, `?lang=om` for Afaan Oromo. Without it, listeners choose.
 
-## Results as CSV
+## The dashboard
 
-At the top of the dashboard. Both files follow the filters, and leave out listeners you have unticked.
+Open `#admin`. Pages: **Overview**, **Scores 1 to 5**, **Comparisons**, **Listeners**, **Answers**, **Clips**, **Problems**, **Clarity**,
+**Tests**, **Export**, **Data and method**. The language and the filters at the top apply to every page and every file.
 
-- **Answers (CSV)** has one row for every answer, with the listener, the sentence, both models, the choice, the model preferred,
+All files are on **Export**, and leave out listeners you have unticked:
+
+- **Averages** and **Every score**: part 1, with intervals over listeners, UTMOS22 and Native-SQUIM.
+- **Every answer** has one row for every comparison, with the listener, the sentence, both models, the choice, the model preferred,
   the kit's `pair_id` and `subtrack`, and whether it counts. `preference_score` runs from 2 (A much better) to -2 (B much better).
-- **Results (CSV)** has one row for each task and each part of it: wins, ties, losses, interval, p-values and agreement.
+- **Results** has one row for each test and each part of it: wins, ties, losses, interval, p-values and agreement.
   Report `p_listeners`. `p_binomial_answers` treats all answers as independent, which overstates the evidence when one person
-  gives many. Neither is corrected for the number of tasks.
-
-**Audio list (CSV)**, in the Audio tab, says what is behind each file.
+  gives many. Neither is corrected for the number of tests.
+- **Backup of all answers** (JSON) holds everything exactly as stored, for every listener. Load it again under **Data and method**,
+  **Add answers sent to you**. The JSON files of listeners go in the same place. Answers that are already there are not counted twice.
+- **Audio key** says which voice is behind each file.
 
 ## Add a model
 
@@ -63,7 +68,7 @@ You need [uv](https://docs.astral.sh/uv/), which fetches everything else.
        models/My new model/n1_male.wav
 
 3. `uv run tools/build.py` levels the loudness and hides the names. The first time, it asks for the build key: open the
-   dashboard, go to **About** and choose **Copy build key**.
+   dashboard, go to **Data and method** and choose **Copy build key**.
 4. `git add audio data && git commit -m "Add models" && git push`
 5. Choose the tasks, as below.
 
@@ -76,7 +81,7 @@ transcripts made elsewhere. `models/` and `private/` are never committed.
 A task compares two models. One person can do every task in their language, and sees "Task 1", "Task 2" and so on with their
 progress in each and in all. Everyone gets the tasks in an order of their own.
 
-- **In the dashboard:** open **Tasks**, tick the pairs of models to compare, then **Download the new test** and drop the file
+- **In the dashboard:** open **Tests**, tick the pairs of models to compare, then **Save the new test** and drop the file
   into `data/` on GitHub.
 - **Or in a terminal:** `uv run tools/build.py --task "Model A,Model B" --task "Model C,Model D"`
 
@@ -92,7 +97,7 @@ model they preferred, or the result is no longer fair.
 ## Audio
 
 Clips sit in one folder under meaningless ids on purpose. This repository is public, so a folder or file named after a model
-would give the answer away. To see what each file is, open the dashboard, go to **Audio** and choose **Audio list (CSV)**. Keep that list
+would give the answer away. To see what each file is, open the dashboard, go to **Export** and choose **Audio key**. Keep that list
 out of the repository.
 
     python3 tools/audio.py               # check that every clip is there and that no name or tag gives a model away
@@ -106,13 +111,16 @@ Then open http://localhost:8000. Answers stay in your browser.
 
 ## The listening page
 
-- **Side panel**: every clip or pair of the current part as a numbered square (filled is done, dashed is started). Choose any
-  square to go there. All parts are listed below it. On phones and tablets the squares are a strip above the sentence.
-- **Home** works from every screen and saves the answer on the screen first. Finished parts can be reviewed and changed.
+- **Part 1** plays one clip at a time and asks for a score from 1 to 5. The other parts compare A and B.
+- **All clips** at the side: every clip or pair of the current part as a numbered square, with filters for open and flagged ones.
+  Choose any square to go there. On phones it opens as a sheet.
+- **Home** works from every screen. An answer is saved as soon as it is chosen. Finished parts can be reviewed and changed.
 - **Light and dark**: light by default, and the choice is remembered on the device.
 - **Keys**: A and B or Space play, 1 to 5 choose, Enter goes on, the arrows move.
 - Listeners see the same neutral words for every comparison. The `title` and `desc` of a task are for the dashboard only,
   because they would hint at the expected answer.
 - Language level and device are optional questions and stay empty when skipped. "Some or none" is left out of the results.
-- **Save my answers (JSON)**, on the parts screen, gives a tester their own answers as a file: the raw sessions and the same answers in
-  words, without model names. Load such files in the dashboard under About, Add answers sent to you.
+- **Save as JSON** is on every page once there is an answer, in case the internet or the database fails. The file has the raw answers
+  and the same answers in words, without model names.
+
+After changing a file in `css/` or `js/`, change the `?v=` number in `index.html` too, so that browsers do not mix old and new files.
