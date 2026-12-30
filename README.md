@@ -114,3 +114,5 @@ Then open http://localhost:8000. Answers stay in your browser.
 - Listeners see the same neutral words for every comparison. The `title` and `desc` of a task are for the dashboard only,
   because they would hint at the expected answer.
 - Language level and device are optional questions and stay empty when skipped. "Some or none" is left out of the results.
+- **Save my answers (JSON)**, on the parts screen, gives a tester their own answers as a file: the raw sessions and the same answers in
+  words, without model names. Load such files in the dashboard under About, Add answers sent to you.

@@ -153,10 +153,24 @@ function drawTasks() {
   document.querySelectorAll('.tasklist').forEach(e => e.innerHTML = html);
   const langName = LANGS[me.lang] || '';
   $('hubTitle').textContent = `Hello, ${me.name.trim()}`; $('hubOther').textContent = `Change username${langs().length > 1 ? ' or language' : ''}`; hubSave();
-  document.querySelectorAll('.lang-now').forEach(e => e.textContent = langName);
+  document.querySelectorAll('.myjson').forEach(e => e.hidden = !myAnswers().length);
 }
 // Records the pair or clip on screen before going anywhere else.
 const away_ = () => { if (!me.cur) return; if (!$('mos').hidden) mosLeave(); else if (!$('test').hidden) leave() };
+// A tester's own answers as a file: the raw sessions, which the dashboard can load, and the same answers in words.
+const myAnswers = () => allSessions().filter(s => Array.isArray(s.ans) && s.ans.length && low(s.name) === low(me.name) && valid(s));
+function myFile() {
+  const l = myAnswers(), raw = Object.fromEntries(l.map(s => [s.sid, bare(s)]));
+  const answers = l.flatMap(s => s.type === 'mos'
+    ? s.ans.map(x => ({ test: 'rate one voice', language: LANGS[s.lang || 'am'], sentence: mosPool(s.lang || 'am').find(m => m.clip === x.c)?.text || '', clip: x.c, rating: x.r, rating_words: MOS_OPTS[x.r - 1]?.[1] || '', plays: x.plays, seconds: Math.round((x.ms || 0) / 100) / 10 }))
+    : s.ans.map(x => ({ test: 'compare two voices', language: LANGS[tongue(taskOf(s.set))], sentence: D.texts[D.sets[s.set].find(t => t[1] === x.a && t[2] === x.b)?.[0]] || '', clip_a: x.a, clip_b: x.b, choice: OPTS[x.p + 2], problems_a: (x.ta || []).map(k => FAULTS[k]), problems_b: (x.tb || []).map(k => FAULTS[k]), comment_a: x.na, comment_b: x.nb, plays: x.plays, seconds: Math.round((x.ms || 0) / 100) / 10 })));
+  return { format: 'voice-test-answers', version: 1, saved: new Date().toISOString(), username: me.name.trim(), lid: me.lid, sessions: raw, answers };
+}
+document.querySelectorAll('button.myjson').forEach(b => b.onclick = () => {
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(myFile(), null, 2)], { type: 'application/json' }));
+  a.download = `voice-test-${low(me.name).replace(/[^\p{L}\p{N}_-]+/gu, '-')}-${new Date().toISOString().slice(0, 10)}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  b.textContent = '✓ Saved to your downloads'; setTimeout(() => { b.textContent = 'Save my answers (JSON)' }, 2500);
+});
 function parkCur() { if (me.cur) { me.sessions[me.cur.sid] = me.cur; me.cur = null } }
 function openTask(t) {
   away_(); wake(); const s = mineIn(t);
@@ -568,14 +582,27 @@ async function results() {
   dash.show(docs, key, asr);
 }
 const dash = makeDashboard({ $, esc, FAULTS, LANGS, tongue, langs, minutes, tasks, taskOf, stop, D: () => D, playing: () => on, play: id => play(id, id) });
-$('view').addEventListener('click', async e => {
-  if (e.target.id !== 'add') return;
-  let ok = 0, bad = 0;
-  for (const line of $('paste').value.split('\n').filter(x => x.trim())) try {
-    const { lid, sid, s } = decode(line); if (!/^[\w-]{8,40}$/.test(lid) || !/^[\w-]{4,40}$/.test(sid) || !Array.isArray(s.ans)) throw 0;
-    const ref = vault.doc('votes/code-' + lid), was = await ref.get(); await ref.set({ sessions: { ...(was.exists ? was.data().sessions : {}), [sid]: s } }); ok++;
+// Answers that came by message, as codes or as files. An older copy never replaces a longer one.
+async function addAnswers(list, bad) {
+  let ok = 0; const known = new Set(docs.flatMap(d => Object.entries(d.sessions || {}).map(([sid, s]) => sid + s.ans.length))); let same = 0;
+  for (const [lid, sid, s] of list) try {
+    if (!/^[\w-]{8,40}$/.test(lid) || !/^[\w-]{4,40}$/.test(sid) || !Array.isArray(s?.ans) || !tidy({ [sid]: s })[sid] || !valid(s)) throw 0;
+    const ref = vault.doc('votes/code-' + lid), was = await ref.get(), had = was.exists ? was.data().sessions || {} : {};
+    if (known.has(sid + s.ans.length) || had[sid]?.ans?.length > s.ans.length) { same++; continue }
+    await ref.set({ sessions: { ...had, [sid]: s } }); ok++;
   } catch { bad++ }
-  const said = `${ok} added` + (bad ? `, ${bad} not readable` : ''); if (ok) await results(); if ($('addMsg')) $('addMsg').textContent = said;
+  const said = [`${ok} ${ok === 1 ? 'part' : 'parts'} added`, same && `${same} already here`, bad && `${bad} not readable`].filter(Boolean).join(', ');
+  if (ok) await results(); if ($('addMsg')) $('addMsg').textContent = said;
+}
+$('view').addEventListener('click', e => {
+  if (e.target.id !== 'add') return; const list = []; let bad = 0;
+  for (const line of $('paste').value.split('\n').filter(x => x.trim())) try { const { lid, sid, s } = decode(line); list.push([lid, sid, s]) } catch { bad++ }
+  addAnswers(list, bad);
+});
+$('view').addEventListener('change', async e => {
+  if (e.target.id !== 'addFiles') return; const list = []; let bad = 0;
+  for (const f of e.target.files) try { const o = JSON.parse(await f.text()); if (o.format !== 'voice-test-answers') throw 0; for (const [sid, s] of Object.entries(o.sessions)) list.push([o.lid, sid, s]) } catch { bad++ }
+  addAnswers(list, bad);
 });
 async function handFile(button, name, content, mime, msg) {
   const label = button.dataset.label ||= button.textContent;
