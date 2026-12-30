@@ -109,7 +109,13 @@ const mineMos = (lang = me.lang) => allSessions().filter(s => s.type === 'mos' &
 const mix = s => { let h = 7; for (const c of s) h = Math.imul(h ^ c.codePointAt(0), 0x5bd1e995); h ^= h >>> 15; h = Math.imul(h, 0x2c1b3c6d); h ^= h >>> 12; h = Math.imul(h, 0x297a2d39); return (h ^ h >>> 15) >>> 0 };
 const myMosItems = (lang = me.lang) => [...mosPool(lang)].sort((a, b) => mix(low(me.name) + a.clip) - mix(low(me.name) + b.clip));
 const myTasks = () => mine().map(t => ({ t, s: mineIn(t), size: size(t) })).sort((x, y) => !!y.s - !!x.s || (x.s ? (x.s.started || '').localeCompare(y.s.started || '') : mix(low(me.name) + x.t.id) - mix(low(me.name) + y.t.id)));
-const abLabel = (idx, total, offset) => total === 1 ? `Part ${offset + 1}: Voice Comparison (A vs. B)` : `Part ${offset + idx + 1}: Voice Comparison — Set ${idx + 1}`;
+const abTitle = (t, idx, total, offset) => `Part ${offset + idx + 1} · ${t.title || (total === 1 ? 'Voice Naturalness Comparison (A vs. B)' : `Voice Comparison — Set ${idx + 1} (A vs. B)`)}`;
+const mosTitle = () => 'Part 1 · Single-Voice Quality Rating (1–5 Scale)';
+const mosDesc = lang => {
+  const n = LANGS[lang] || 'this language', cnt = mosPool(lang).length, mins = Math.max(1, Math.ceil(cnt / 8));
+  return `${cnt} short ${n} clips · ~${mins} min · Rate each voice from 1 (unnatural) to 5 (human-like) to measure real native quality.`;
+};
+const abDesc = t => `${size(t)} pairs · ~${minutes(t)} min${t.desc ? ' · ' + t.desc : ' · Listen to A and B and pick which sounds more natural.'}`;
 const totals = (l, ms) => {
   const mAll = hasMos() ? mosPool().length : 0, mDone = ms?.ans?.length || 0;
   return {
@@ -120,11 +126,11 @@ const totals = (l, ms) => {
   };
 };
 function nextPendingPart() {
-  if (hasMos()) { const ms = mineMos(); if (!ms?.done) return { kind: 'mos', label: 'Part 1: Single Voice Ratings (1–5)' }; }
+  if (hasMos()) { const ms = mineMos(); if (!ms?.done) return { kind: 'mos', label: mosTitle() }; }
   const l = myTasks(), off = hasMos() ? 1 : 0;
   const idx = l.findIndex(x => x.s && !x.s.done);
   const pick = idx >= 0 ? idx : l.findIndex(x => !x.s);
-  if (pick >= 0) return { kind: 'ab', task: l[pick].t, label: abLabel(pick, l.length, off) };
+  if (pick >= 0) return { kind: 'ab', task: l[pick].t, label: abTitle(l[pick].t, pick, l.length, off) };
   return null;
 }
 function drawTasks() {
@@ -133,16 +139,16 @@ function drawTasks() {
   const rows = [];
   if (hasMos()) {
     const mAll = mosPool().length, k = ms?.ans?.length || 0, isNext = next?.kind === 'mos';
-    rows.push(`<li><div><b>Part 1: Single Voice Ratings (1–5)</b><small>${k ? `${k} of ${mAll} clips rated` : `${mAll} short clips · about 1 minute · Rate how natural each voice sounds`}</small><div class="pbar"><i style="width:${100 * k / mAll}%"></i></div></div>${ms?.done ? '<span class="fin">✓ Done</span>' : `<button data-mos="1" class="${isNext ? 'go' : ''}">${k ? 'Continue' : 'Start'}</button>`}</li>`);
+    rows.push(`<li><div><b>${esc(mosTitle())}</b><small>${k ? `${k} of ${mAll} clips rated · ` : ''}${esc(mosDesc(me.lang))}</small><div class="pbar"><i style="width:${100 * k / mAll}%"></i></div></div>${ms?.done ? '<span class="fin">✓ Done</span>' : `<button data-mos="1" class="${isNext ? 'go' : ''}">${k ? 'Continue' : 'Start'}</button>`}</li>`);
   }
   l.forEach((x, i) => {
     const k = x.s?.ans.length || 0, isNext = next?.kind === 'ab' && next.task.id === x.t.id;
-    rows.push(`<li><div><b>${abLabel(i, l.length, off)}</b><small>${k ? `${k} of ${x.size} pairs done` : `${x.size} pairs · about ${minutes(x.t)} minutes · Pick which voice sounds more natural`}</small><div class="pbar"><i style="width:${100 * k / x.size}%"></i></div></div>${x.s?.done ? '<span class="fin">✓ Done</span>' : `<button data-task="${esc(x.t.id)}" class="${isNext ? 'go' : ''}">${k ? 'Continue' : 'Start'}</button>`}</li>`);
+    rows.push(`<li><div><b>${esc(abTitle(x.t, i, l.length, off))}</b><small>${k ? `${k} of ${x.size} pairs done · ` : ''}${esc(abDesc(x.t))}</small><div class="pbar"><i style="width:${100 * k / x.size}%"></i></div></div>${x.s?.done ? '<span class="fin">✓ Done</span>' : `<button data-task="${esc(x.t.id)}" class="${isNext ? 'go' : ''}">${k ? 'Continue' : 'Start'}</button>`}</li>`);
   });
   const html = !rows.length ? '' : `<p class="total"><b>${n.done} of ${n.all} items done</b> <span class="mut">(${n.finished} of ${n.parts} ${n.parts === 1 ? 'part' : 'parts'} finished)</span></p><div class="pbar"><i style="width:${100 * n.done / n.all}%"></i></div><ol class="tasks">${rows.join('')}</ol>`;
   document.querySelectorAll('.tasklist').forEach(e => e.innerHTML = html);
   const langName = LANGS[me.lang] || '';
-  $('hubTitle').textContent = `${langName ? langName + ' Test' : 'Your test'} — @${me.name.trim()}`;
+  $('hubTitle').textContent = `${langName ? langName + ' Voice Test' : 'Your test'} — @${me.name.trim()}`;
 }
 function parkCur() { if (me.cur) { me.sessions[me.cur.sid] = me.cur; me.cur = null } }
 function openTask(t) {
@@ -206,6 +212,7 @@ function renderMos() {
   $('mpos').textContent = allTotals.parts > 1 ? `Part 1 of ${allTotals.parts} · Clip ${n + 1} of ${all}` : `Part 1 · Clip ${n + 1} of ${all}`;
   $('moverall').hidden = allTotals.parts <= 1;
   $('moverall').textContent = `${allTotals.done} of ${allTotals.all} items done across all ${allTotals.parts} parts`;
+  $('mguide').textContent = 'Single-Voice Quality Rating (1–5): Listen to the full clip, then rate how natural, clear, and human-like it sounds.';
   const bars = [done / all, ...mineAll.map(x => (x.s?.ans.length || 0) / x.size)];
   $('mbar').innerHTML = bars.map(x => `<span><i style="width:${100 * x}%"></i></span>`).join('');
   $('mprev').hidden = !n;
@@ -277,11 +284,12 @@ function pair() {
   const n = me.cur.at, t = trial(), was = me.cur.ans[given()], done = me.cur.ans.length;
   draft = me.cur.drafts[n] ||= was ? { heard: [...was.plays], p: was.p, t: [[...was.ta], [...was.tb]], note: [was.na, was.nb], ms: was.ms } : { heard: [0, 0], p: null, t: [[], []], note: ['', ''], ms: 0 };
   draft.ms ||= 0; draft.from = Date.now();
-  const mineAll = taskOf(me.cur.set) ? myTasks() : [], spot = mineAll.findIndex(x => x.s?.sid === me.cur.sid), off = hasMos() ? 1 : 0, partNum = spot >= 0 ? spot + off + 1 : off + 1;
+  const tObj = taskOf(me.cur.set), mineAll = tObj ? myTasks() : [], spot = mineAll.findIndex(x => x.s?.sid === me.cur.sid), off = hasMos() ? 1 : 0, partNum = spot >= 0 ? spot + off + 1 : off + 1;
   const allTotals = totals(mineAll, hasMos() ? mineMos() : null);
   $('pos').textContent = allTotals.parts > 1 ? `Part ${partNum} of ${allTotals.parts} · Pair ${n + 1} of ${all}` : `Pair ${n + 1} of ${all}`;
   $('overall').hidden = allTotals.parts <= 1;
   $('overall').textContent = `${allTotals.done} of ${allTotals.all} items done across all ${allTotals.parts} parts`;
+  $('tguide').textContent = tObj?.title ? `${tObj.title}: ${tObj.desc || 'Listen to both clips (A and B) and pick the more natural voice.'}` : 'Listen to both voices (A and B), then choose which one sounds more natural and human-like.';
   $('prev').hidden = !n;
   const bars = [];
   if (hasMos()) bars.push((mineMos()?.ans?.length || 0) / mosPool().length);
@@ -390,14 +398,14 @@ const canStart = () => {
 };
 function describe() {
   const l = mine(), n = LANGS[me.lang] || '', cp = COPY[me.lang] || {};
-  const pairs = sum(l, size), mCnt = hasMos() ? mosPool().length : 0, time = sum(l, minutes) + (mCnt ? 1 : 0), parts = l.length + (mCnt ? 1 : 0);
+  const pairs = sum(l, size), mCnt = hasMos() ? mosPool().length : 0, mMin = mCnt ? Math.max(1, Math.ceil(mCnt / 8)) : 0, time = sum(l, minutes) + mMin, parts = l.length + (mCnt ? 1 : 0);
   document.title = cp.title || (n ? `${n} Voice Test` : 'Voice Listening Test');
   $('introTitle').textContent = cp.title || (n ? `${n} Voice Test` : 'Voice Listening Test');
   $('introNative').textContent = cp.nativeTitle || '';
   if (cp.placeholder) $('name').placeholder = cp.placeholder;
   $('sameLang').textContent = n ? `each ${n} voice` : 'each voice';
   $('size').textContent = !l.length ? ''
-    : mCnt ? `${parts} parts total: Part 1 has ${mCnt} short single clips (1–5), followed by ${pairs} A vs. B pairs — about ${time} minutes in all.`
+    : mCnt ? `${parts} parts total: Part 1 has ${mCnt} single-voice ratings (1–5, ~${mMin} min), followed by ${pairs} A vs. B pairs — about ${time} minutes in all.`
     : `${pairs} A vs. B pairs, about ${time} minutes total.`;
 }
 $('intro').addEventListener('input', () => { canStart(); keep() });
