@@ -25,7 +25,7 @@ try { me = { ...me, ...JSON.parse(localStorage.getItem(STORE) || '{}') } } catch
 let away = false; // another tab has taken over, so this one must not write
 const keep = () => { if (!away) try { localStorage.setItem(STORE, JSON.stringify(me)) } catch {} };
 const show = id => { stop(); for (const s of ['intro', 'hub', 'mos', 'test', 'elsewhere', 'done', 'results']) $(s).hidden = s !== id; const work = id === 'mos' || id === 'test'; $('work').hidden = !work; $('foot').hidden = work || id === 'results';
-  $('home').hidden = id === 'intro' || id === 'hub' || id === 'elsewhere'; if (!work) $('pos').textContent = $('saved').textContent = ''; scrollTo(0, 0) };
+  $('home').hidden = id === 'intro' || id === 'elsewhere'; if (!work) $('pos').textContent = $('saved').textContent = ''; scrollTo(0, 0) };
 /* Light unless the listener chooses dark. The page head applies it before anything is drawn. */
 const themed = t => { document.documentElement.dataset.theme = t; $('theme').innerHTML = t === 'dark' ? '☀<span>Light</span>' : '☾<span>Dark</span>'; $('theme').setAttribute('aria-label', `Switch to ${t === 'dark' ? 'light' : 'dark'} mode`) };
 themed(document.documentElement.dataset.theme || 'light');
@@ -455,10 +455,10 @@ $('start').onclick = () => {
 };
 $('other').onclick = () => { me.name = ''; me.lv = me.gr = null; if (D) describe(); keep(); $('name').value = ''; show('intro'); canStart(); $('name').focus() };
 $('more').onclick = () => begin(); $('hubOther').onclick = () => $('other').click();
-// Home works from everywhere. Whatever is on the screen is recorded and saved first.
+// Home works from everywhere: to the parts, and from the parts to the first page. Whatever is on the screen is recorded and saved first.
 $('home').onclick = () => {
   if (away) return; const busy = !$('work').hidden; away_(); if (busy && me.cur?.done) parkCur(); keep();
-  if (!D || low(me.name).length < 2 || !mine().length || !listed()) { show('intro'); return canStart() }
+  if (!D || !$('hub').hidden || low(me.name).length < 2 || !mine().length || !listed()) { show('intro'); return canStart() }
   drawTasks(); show('hub'); if (busy) save();
 };
 $('resume').onclick = () => { wake(); if (me.cur?.type === 'mos') { show('mos'); renderMos() } else { show('test'); pair() } };
