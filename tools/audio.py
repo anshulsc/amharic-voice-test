@@ -34,6 +34,7 @@ def check():
     bad = [f'missing: {c}.mp3' for c in sorted(used - have.keys())]
     bad += [f'name is not an opaque id: {f.name}' for f in AUDIO.iterdir() if not re.fullmatch(r'[0-9a-f]{12}\.mp3', f.name)]
     bad += [f'no text for {t[0]}' for s in trials['sets'] for t in s if t[0] not in trials['texts'] or t[0] not in trials['en']]
+    bad += [f'part 1 ({lang}): only some clips have a sentence, which tells them apart' for lang, items in trials.get('mos', {}).items() if len({bool(it.get('text')) for it in items}) > 1]
     for clip, f in have.items():
         head = f.read_bytes()[:3]
         if head == b'ID3':

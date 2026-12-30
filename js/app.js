@@ -103,6 +103,8 @@ const taskOf = set => tasks().find(t => set >= t.from && set < t.to);
 const LANGS = { am: 'Amharic', om: 'Afaan Oromo', ti: 'Tigrinya', so: 'Somali', en: 'English' }, tongue = t => t?.lang || 'am', langs = () => [...new Set(tasks().map(tongue))];
 const mine = () => tasks().filter(t => tongue(t) === me.lang), several = () => mine().length > 1;
 const mosPool = (lang = me.lang) => D?.mos?.[lang] || [], hasMos = (lang = me.lang) => mosPool(lang).length > 0;
+// Part 1 shows a sentence for every clip of a language or for none, so that a missing one cannot tell clips apart.
+const mosSaid = (clip, lang) => mosPool(lang).every(m => m.text) ? mosPool(lang).find(m => m.clip === clip)?.text || '' : '';
 const once = () => !!mine()[0]?.lang, listed = () => several() || once() || hasMos();
 const size = t => D.sets[t.from].length, minutes = t => t.min || Math.max(1, Math.round(size(t) * 12 / 34)), sum = (l, f) => l.reduce((n, x) => n + f(x), 0);
 const setLang = l => { if (me.lang !== l) { if (me.lang) me.lv = null; me.lang = l } };
@@ -162,7 +164,7 @@ const myAnswers = () => allSessions().filter(s => Array.isArray(s.ans) && s.ans.
 function myFile() {
   const l = myAnswers(), raw = Object.fromEntries(l.map(s => [s.sid, bare(s)]));
   const answers = l.flatMap(s => s.type === 'mos'
-    ? s.ans.map(x => ({ test: 'rate one voice', language: LANGS[s.lang || 'am'], sentence: mosPool(s.lang || 'am').find(m => m.clip === x.c)?.text || '', clip: x.c, rating: x.r, rating_words: MOS_OPTS[x.r - 1]?.[1] || '', plays: x.plays, seconds: Math.round((x.ms || 0) / 100) / 10 }))
+    ? s.ans.map(x => ({ test: 'rate one voice', language: LANGS[s.lang || 'am'], sentence: mosSaid(x.c, s.lang || 'am'), clip: x.c, rating: x.r, rating_words: MOS_OPTS[x.r - 1]?.[1] || '', plays: x.plays, seconds: Math.round((x.ms || 0) / 100) / 10 }))
     : s.ans.map(x => ({ test: 'compare two voices', language: LANGS[tongue(taskOf(s.set))], sentence: D.texts[D.sets[s.set].find(t => t[1] === x.a && t[2] === x.b)?.[0]] || '', clip_a: x.a, clip_b: x.b, choice: OPTS[x.p + 2], problems_a: (x.ta || []).map(k => FAULTS[k]), problems_b: (x.tb || []).map(k => FAULTS[k]), comment_a: x.na, comment_b: x.nb, plays: x.plays, seconds: Math.round((x.ms || 0) / 100) / 10 })));
   return { format: 'voice-test-answers', version: 1, saved: new Date().toISOString(), username: me.name.trim(), lid: me.lid, sessions: raw, answers };
 }
@@ -251,7 +253,7 @@ function renderMos() {
   mdraft = me.cur.drafts[n] ||= was ? { heard: was.plays || 1, r: was.r, ms: was.ms || 0 } : { heard: 0, r: null, ms: 0 };
   mdraft.from = Date.now();
   $('mprev').hidden = !n;
-  $('mline').textContent = it.text || ''; $('mline').lang = me.cur.lang || 'am';
+  $('mline').textContent = mosSaid(it.clip, me.cur.lang); $('mline').lang = me.cur.lang || 'am';
   $('mqNative').textContent = COPY[me.cur.lang]?.mosQNative || '';
   $('one').innerHTML = `<button class="play" id="playMos" aria-label="Play voice clip" aria-describedby="stMos"><span class="dial"><svg viewBox="0 0 36 36" aria-hidden="true"><circle cx="18" cy="18" r="16.5" pathLength="100"/><circle class="p" cx="18" cy="18" r="16.5" pathLength="100"/></svg>▶</span><span class="st" id="stMos"></span></button>`;
   $('mopts').innerHTML = MOS_OPTS.map(([v, txt]) => `<label><input type="radio" name="mr${n}" id="mr${v}" value="${v}" ${mdraft.r === v ? 'checked' : ''}><b>${v}</b><span>${txt}</span></label>`).join('');
