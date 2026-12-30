@@ -6,7 +6,7 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
   const WHY = { kept: 'Counted', open: 'No hidden check yet', failed: 'Failed a hidden check', notFluent: 'Not fluent', after: 'Knew the models' };
   const CHOICE = ['A much better', 'A slightly better', 'No difference', 'B slightly better', 'B much better'];
   const VIEWS = { overview: 'Overview', tasks: 'Tasks', listeners: 'Listeners', audio: 'Audio', clarity: 'Clarity', feedback: 'Feedback', about: 'About' };
-  const S = { view: 'overview', task: '', plan: null, note: '', who: '', use: null, voice: '', cat: '', sort: '', q: '' };
+  const S = { view: 'overview', lang: '', task: '', plan: null, note: '', who: '', use: null, voice: '', cat: '', sort: '', q: '' };
   // Listeners the admin has unticked, such as their own trial runs. Kept in this browser. Their answers are never deleted.
   const OUT = 'tts-dash-left-out';
   let out = new Set(); try { out = new Set(JSON.parse(localStorage.getItem(OUT) || '[]')) } catch {}
@@ -14,7 +14,9 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
   const whoIs = (d, s) => `${d.id}|${(s.name || '').trim().toLowerCase()}`; // as in stats.js
   const gone = () => new Set(everybody.people.map(p => p.who).filter(w => out.has(w))).size;
   // Answers from sets that are in no current task are kept under 'old'.
-  const idOf = set => taskOf(set)?.id || 'old', several = () => tasks().length > 1, inTask = (list, id) => list.map(d => ({ ...d, sessions: Object.fromEntries(Object.entries(d.sessions).filter(([, s]) => !id || idOf(s.set) === id)) }));
+  const idOf = set => taskOf(set)?.id || 'old', visibleTasks = () => tasks().filter(t => !S.lang || tongue(t) === S.lang), several = () => visibleTasks().length > 1;
+  const inLang = (list, lang) => !lang ? list : list.map(d => ({ ...d, sessions: Object.fromEntries(Object.entries(d.sessions).filter(([, s]) => s.type === 'mos' ? (s.lang || 'am') === lang : tongue(taskOf(s.set)) === lang)) }));
+  const inTask = (list, id) => list.map(d => ({ ...d, sessions: Object.fromEntries(Object.entries(d.sessions).filter(([, s]) => !id || (s.type !== 'mos' && idOf(s.set) === id))) }));
   const modelsIn = t => t.models || [...new Set(D().sets.slice(t.from, t.to).flat().flatMap(([, a, b]) => [a, b]).map(c => key.clips[c]?.[0]).filter(m => m && m !== '!'))].sort((x, y) => Object.keys(key.names).indexOf(x) - Object.keys(key.names).indexOf(y));
   const named = t => langs().length > 1 && !t.models ? LANGS[tongue(t)] || tongue(t) : ''; // the language, where there are several
   const title = t => (named(t) && named(t) + ': ') + (modelsIn(t).map(m => key.names[m] || m).join(' vs ') || 'key missing'), titleHtml = t => (modelsIn(t).map(m => dot(m) + label(m)).join(' <span class="mut">vs</span> ') || 'Key missing') + (named(t) && ` <span class="mut">(${esc(named(t))})</span>`);
@@ -222,7 +224,7 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
   }
   // One line per task, and per part of a task where it has several. Follows the filters and the listeners left out.
   function paperRows() {
-    return tasks().filter(t => !S.task || t.id === S.task).concat(S.task === 'old' ? [{ id: 'old' }] : []).flatMap(t => {
+    return visibleTasks().filter(t => !S.task || t.id === S.task).concat(S.task === 'old' ? [{ id: 'old' }] : []).flatMap(t => {
       const rows = R.rows.filter(r => idOf(r.set) === t.id), ms = t.from == null ? [...new Set(rows.flatMap(r => [r.a, r.b]))] : modelsIn(t), kinds = [...new Set(rows.map(r => r.cat))];
       const of = byTask.find(b => b.t.id === t.id)?.r;
       return ms.flatMap((x, i) => ms.slice(i + 1).flatMap(y => ['', ...(kinds.length > 1 ? kinds : [])].map(kind => {
@@ -252,8 +254,8 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
   // Which model, voice and sentence is behind every file in audio/. Only made here, after the dashboard is unlocked.
   function mosPanel() {
     if (!key?.mos || !Object.keys(key.mos).length) return '';
-    const blocks = Object.values(M?.byLang || {}).filter(b => b.ratings > 0);
-    if (!blocks.length) return panel('Part 1: Single-voice MOS (1–5) & UTMOS22 vs. Native-SQUIM correlation', 'No Part 1 MOS ratings yet. Ratings appear here automatically once listeners complete Part 1.', '', true);
+    const blocks = Object.values(M?.byLang || {}).filter(b => b.ratings > 0 && (!S.lang || b.lang === S.lang));
+    if (!blocks.length) return panel('Part 1: Single-voice MOS (1–5) & UTMOS22 vs. Native-SQUIM correlation', S.lang ? `No Part 1 MOS ratings yet for ${LANGS[S.lang] || S.lang}.` : 'No Part 1 MOS ratings yet. Ratings appear here automatically once listeners complete Part 1.', '', true);
     const fmt = (v, d = 2) => v == null || isNaN(v) ? '–' : v.toFixed(d);
     const body = blocks.map(b => {
       const c = b.corr;
@@ -268,10 +270,11 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
     return panel('Part 1: Single-voice MOS (1–5) & UTMOS22 vs. Native-SQUIM correlation', 'Direct human naturalness ratings on matched studio human + TTS clips. Correlations are clip-level between mean human MOS and each automated judge.', body + '<p class="row" style="margin-top:12px"><button data-csv="mos">MOS (CSV)</button></p>', true);
   }
   function mosTable() {
-    const src = S.who ? analyseMos(docs, key, { everything: true, reps: 0, who: S.who }) : M || { rows: [] };
+    const src = S.who ? analyseMos(inLang(docs, S.lang), key, { everything: true, reps: 0, who: S.who }) : M || { rows: [] };
+    const rows = S.lang ? src.rows.filter(r => r.lang === S.lang) : src.rows;
     return [
       ['language', 'listener', 'session', 'started', 'finished', 'clip_id', 'system', 'system_name', 'source_id', 'human_mos', 'utmos22_mos', 'native_squim_mos', 'plays', 'seconds'],
-      src.rows.map(r => [LANGS[r.lang] || r.lang, r.name, r.session, r.started, r.done ? 'yes' : 'no', r.clip, r.system, r.system_name, r.source_id, r.r, r.utmos22 ?? '', r.squim ?? '', r.plays ?? '', r.ms ? (r.ms / 1000).toFixed(1) : '']),
+      rows.map(r => [LANGS[r.lang] || r.lang, r.name, r.session, r.started, r.done ? 'yes' : 'no', r.clip, r.system, r.system_name, r.source_id, r.r, r.utmos22 ?? '', r.squim ?? '', r.plays ?? '', r.ms ? (r.ms / 1000).toFixed(1) : '']),
     ];
   }
   function clipTable() {
@@ -305,28 +308,30 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
 
   function compute() {
     const only = r => (!S.voice || r.voice === S.voice) && (!S.cat || r.cat === S.cat);
-    if (S.task && S.task !== 'old' && !tasks().some(t => t.id === S.task)) S.task = '';
-    counted = docs.map(d => ({ ...d, sessions: Object.fromEntries(Object.entries(d.sessions || {}).filter(([, s]) => !out.has(whoIs(d, s)))) }));
-    everybody = analyse(docs, key, { only, reps: 0 }); // for the list of listeners, unticked ones included
+    if (S.lang && !langs().includes(S.lang)) S.lang = '';
+    if (S.task && S.task !== 'old' && !visibleTasks().some(t => t.id === S.task)) S.task = '';
+    const langDocs = inLang(docs, S.lang);
+    counted = langDocs.map(d => ({ ...d, sessions: Object.fromEntries(Object.entries(d.sessions || {}).filter(([, s]) => !out.has(whoIs(d, s)))) }));
+    everybody = analyse(langDocs, key, { only, reps: 0 }); // for the list of listeners, unticked ones included
     M = analyseMos(counted, key, { everything: !!S.use, who: S.who || null, rand: seed() });
-    Mall = analyseMos(docs, key, { everything: true, reps: 0 });
+    Mall = analyseMos(langDocs, key, { everything: true, reps: 0 });
     chosen = inTask(counted, S.task);
-    const tests = tasks().length;
+    const tests = visibleTasks().length;
     G = analyse(chosen, key, { only, tests, rand: seed() });
     // Until something counts, open on everything rather than on an empty page.
     if (S.use === null) S.use = !G.rows.length && G.all.length ? 'all' : '';
     const everyone = analyse(chosen, key, { only, tests, everything: true, rand: seed() });
     if (S.who && !everybody.people.some(p => p.who === S.who) && !Mall.people.some(p => p.who === S.who)) S.who = '';
-    R = S.who ? analyse(inTask(docs, S.task), key, { only, everything: true, who: S.who }) : S.use ? everyone : G;
+    R = S.who ? analyse(inTask(langDocs, S.task), key, { only, everything: true, who: S.who }) : S.use ? everyone : G;
     // The models of the tasks shown, those in the answers, and new ones that no task has used yet.
-    const known = [...tasks(), ...shelf()].flatMap(modelsIn), here = new Set([...(tasks().find(t => t.id === S.task) ? modelsIn(tasks().find(t => t.id === S.task)) : S.task ? [] : tasks().flatMap(modelsIn)), ...R.rows.flatMap(r => [r.a, r.b])]);
-    models = Object.keys(key.names).filter(m => here.has(m) || (!S.task && !known.includes(m) && Object.values(key.current).some(c => c[m])));
+    const known = [...tasks(), ...shelf()].flatMap(modelsIn), here = new Set([...(visibleTasks().find(t => t.id === S.task) ? modelsIn(visibleTasks().find(t => t.id === S.task)) : S.task ? [] : visibleTasks().flatMap(modelsIn)), ...R.rows.flatMap(r => [r.a, r.b])]);
+    models = Object.keys(key.names).filter(m => here.has(m) || (!S.task && !S.lang && !known.includes(m) && Object.values(key.current).some(c => c[m])));
   }
   // The same draws every time, so that the same answers always give the same figures.
   const seed = () => { let n = 7; return () => { n = n + 0x6D2B79F5 | 0; let t = Math.imul(n ^ n >>> 15, 1 | n); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } };
   function computeTasks() {
     const only = r => (!S.voice || r.voice === S.voice) && (!S.cat || r.cat === S.cat);
-    byTask = tasks().map(t => ({ t, r: analyse(inTask(counted, t.id), key, { only, tests: tasks().length, everything: !!S.use, rand: seed() }) }));
+    byTask = visibleTasks().map(t => ({ t, r: analyse(inTask(counted, t.id), key, { only, tests: visibleTasks().length, everything: !!S.use, rand: seed() }) }));
   }
   function heading() {
     const r = R.ranking, p = R.people;
@@ -347,19 +352,20 @@ function makeDashboard({ $, esc, LANGS, tongue, langs, minutes, tasks, taskOf, D
   function draw() {
     stop(); paint(); compute(); computeTasks(); heading();
     const opt = (id, list, v) => $(id).innerHTML = list.map(([a, b]) => `<option value="${esc(a)}" ${a === v ? 'selected' : ''}>${esc(b)}</option>`).join('');
-    opt('fTask', [['', 'All tasks'], ...tasks().map(t => [t.id, title(t)]), ...(docs.some(d => Object.values(d.sessions).some(s => idOf(s.set) === 'old')) ? [['old', 'Earlier sets']] : [])], S.task); $('fTask').hidden = $('fTask').options.length < 3;
+    opt('fLang', [['', 'All languages'], ...langs().map(l => [l, LANGS[l] || l])], S.lang); $('fLang').hidden = langs().length < 2;
+    opt('fTask', [['', S.lang ? `All ${LANGS[S.lang] || S.lang} tasks` : 'All tasks'], ...visibleTasks().map(t => [t.id, title(t)]), ...(docs.some(d => Object.values(d.sessions).some(s => s.type !== 'mos' && idOf(s.set) === 'old')) ? [['old', 'Earlier sets']] : [])], S.task); $('fTask').hidden = $('fTask').options.length < 3;
     const whoMap = new Map([...everybody.people, ...(Mall?.people || [])].map(p => [p.who, (p.name || 'No name') + (out.has(p.who) ? ' (left out)' : '')]));
     opt('fWho', [['', 'Everyone'], ...whoMap], S.who);
     opt('fUse', [['', 'Counted answers'], ['all', 'All answers']], S.who ? 'all' : S.use); $('fUse').disabled = !!S.who;
     opt('fVoice', [['', 'All voices'], ...[...new Set(Object.values(key.voices))].sort().map(v => [v, cap(v) + ' voice'])], S.voice);
     opt('fKind', [['', 'All kinds'], ...[...new Set(Object.keys(key.current).map(i => key.cats[i]))].map(k => [k, cap(k)])], S.cat);
-    $('fClear').hidden = !(S.task || S.who || S.voice || S.cat); $('filters').hidden = S.view === 'about';
+    $('fClear').hidden = !(S.lang || S.task || S.who || S.voice || S.cat); $('filters').hidden = S.view === 'about';
     $('tabs').innerHTML = Object.entries(VIEWS).map(([v, t]) => `<button role="tab" id="tab-${v}" aria-selected="${v === S.view}" tabindex="${v === S.view ? 0 : -1}" data-view="${v}">${t}</button>`).join('');
     $('view').setAttribute('aria-labelledby', 'tab-' + S.view); $('view').innerHTML = V[S.view]();
   }
   function mount() {
-    for (const [id, k] of [['fTask', 'task'], ['fWho', 'who'], ['fUse', 'use'], ['fVoice', 'voice'], ['fKind', 'cat']]) $(id).onchange = e => { S[k] = e.target.value; if (k === 'who' && S.who && ['clarity', 'about'].includes(S.view)) S.view = 'listeners'; draw() };
-    $('fClear').onclick = () => { Object.assign(S, { task: '', who: '', use: null, voice: '', cat: '' }); draw() }; $('plStop').onclick = stop;
+    for (const [id, k] of [['fLang', 'lang'], ['fTask', 'task'], ['fWho', 'who'], ['fUse', 'use'], ['fVoice', 'voice'], ['fKind', 'cat']]) $(id).onchange = e => { S[k] = e.target.value; if (k === 'lang') S.task = ''; if (k === 'who' && S.who && ['clarity', 'about'].includes(S.view)) S.view = 'listeners'; draw() };
+    $('fClear').onclick = () => { Object.assign(S, { lang: '', task: '', who: '', use: null, voice: '', cat: '' }); draw() }; $('plStop').onclick = stop;
     $('tabs').onclick = e => { const v = e.target.dataset.view; if (v) { S.view = v; draw(); $('tab-' + v).focus({ preventScroll: true }) } };
     $('tabs').onkeydown = e => { const l = Object.keys(VIEWS), d = { ArrowRight: 1, ArrowLeft: -1 }[e.key]; if (d) { S.view = l[(l.indexOf(S.view) + d + l.length) % l.length]; draw(); $('tab-' + S.view).focus() } };
     $('view').addEventListener('click', e => {

@@ -37,8 +37,8 @@
 </section>
 
 <section id="mos" hidden>
-  <div id="mtop"><span id="mpos"></span><span id="msaved" role="status"></span><button class="text" id="mquit">Stop for now</button></div>
-  <div id="mbar"><span><i></i></span></div>
+  <div id="mtop"><span id="mpos"></span><span id="msaved" role="status"></span><button class="text" id="mhub">All parts</button><button class="text" id="mquit">Stop for now</button></div>
+  <div id="mbar"></div><p id="moverall" class="small mut" hidden></p>
   <p class="part-guide" id="mguide">Listen to the clip, then rate how natural and human-like it sounds from 1 to 5.</p>
   <div id="msay"><p id="mline" lang="am"></p></div>
   <div id="one"></div>
@@ -87,7 +87,7 @@
     <form id="kits" hidden><label for="kitsKey">Key for the new tasks</label><p class="mut small">The new tasks have a key of their own, in the file private/kits-key.txt where they were made. Paste it here once.</p><div class="row"><input type="text" id="kitsKey" autocomplete="off" spellcheck="false" required><button class="go">Open them</button></div><p class="small" id="kitsMsg" role="status"></p></form>
     <h1 id="verdict"></h1><p id="basis" class="mut" role="status"></p>
     <div id="tabs" role="tablist" aria-label="Dashboard views"></div>
-    <div id="filters"><select id="fTask" aria-label="Task"></select><select id="fWho" aria-label="Listener"></select><select id="fUse" aria-label="Which answers"></select><select id="fVoice" aria-label="Voice"></select><select id="fKind" aria-label="Kind of sentence"></select><button class="text" id="fClear" hidden>Clear filters</button></div>
+    <div id="filters"><select id="fLang" aria-label="Language"></select><select id="fTask" aria-label="Task"></select><select id="fWho" aria-label="Listener"></select><select id="fUse" aria-label="Which answers"></select><select id="fVoice" aria-label="Voice"></select><select id="fKind" aria-label="Kind of sentence"></select><button class="text" id="fClear" hidden>Clear filters</button></div>
     <div id="view" role="tabpanel"></div><div id="tip" role="tooltip" hidden></div>
     <div id="player" hidden><button id="plStop">Stop</button><div><span id="plName" class="small"></span><div id="plBar"><i></i></div></div></div>
   </div>

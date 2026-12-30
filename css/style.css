@@ -53,7 +53,7 @@ summary::-webkit-details-marker{display:none}
 main:has(#test:not([hidden])),main:has(#mos:not([hidden])){padding-top:16px;padding-bottom:0}
 #top,#mtop{display:flex;align-items:center;gap:20px;font-size:15px;color:var(--mut)}
 #saved,#msaved{margin-left:auto}#top .text,#mtop .text{color:var(--ink);flex:none}#pos,#mpos{color:var(--ink);font-weight:500;overflow-wrap:anywhere}
-#bar,#mbar{display:flex;gap:4px;margin-top:4px}#bar span,#mbar span{flex:1;height:4px;border-radius:2px;background:var(--line);overflow:hidden}#overall{margin:4px 0 0;text-align:right;max-width:none}#bar i,#mbar i{display:block;height:100%;background:var(--ac);width:0;transition:width .3s}
+#bar,#mbar{display:flex;gap:4px;margin-top:4px}#bar span,#mbar span{flex:1;height:4px;border-radius:2px;background:var(--line);overflow:hidden}#overall,#moverall{margin:4px 0 0;text-align:right;max-width:none}#bar i,#mbar i{display:block;height:100%;background:var(--ac);width:0;transition:width .3s}
 #say,#msay{min-height:7em;display:flex;flex-direction:column;justify-content:center;margin:12px 0}
 #say:has(#line:empty),#msay:has(#mline:empty){min-height:0;margin:8px 0}
 #line,#mline{font:400 clamp(21px,3.4vw,27px)/1.6 "Noto Serif Ethiopic",serif;max-width:none;margin:0 0 8px}#en{margin:0;font-size:15px;color:var(--mut)}

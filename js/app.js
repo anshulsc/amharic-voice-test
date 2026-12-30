@@ -202,8 +202,12 @@ function renderMos() {
   const n = me.cur.at, it = mosItem(), was = me.cur.ans[mosGiven()], done = me.cur.ans.length;
   mdraft = me.cur.drafts[n] ||= was ? { heard: was.plays || 1, r: was.r, ms: was.ms || 0 } : { heard: 0, r: null, ms: 0 };
   mdraft.from = Date.now();
-  $('mpos').textContent = `Part 1 · Clip ${n + 1} of ${all}`;
-  $('mbar').querySelector('i').style.width = (100 * done / all) + '%';
+  const mineAll = myTasks(), allTotals = totals(mineAll, me.cur);
+  $('mpos').textContent = allTotals.parts > 1 ? `Part 1 of ${allTotals.parts} · Clip ${n + 1} of ${all}` : `Part 1 · Clip ${n + 1} of ${all}`;
+  $('moverall').hidden = allTotals.parts <= 1;
+  $('moverall').textContent = `${allTotals.done} of ${allTotals.all} items done across all ${allTotals.parts} parts`;
+  const bars = [done / all, ...mineAll.map(x => (x.s?.ans.length || 0) / x.size)];
+  $('mbar').innerHTML = bars.map(x => `<span><i style="width:${100 * x}%"></i></span>`).join('');
   $('mprev').hidden = !n;
   $('mline').textContent = it.text || ''; $('mline').lang = me.cur.lang || 'am';
   $('mqNative').textContent = COPY[me.cur.lang]?.mosQNative || '';
@@ -230,6 +234,7 @@ $('mnext').onclick = () => {
   me.cur.done = new Date().toISOString(); me.last = me.cur.sid; const s = me.cur; me.sessions[s.sid] = s; me.cur = null; keep(); finish(); save();
 };
 $('mprev').onclick = () => mosGo(me.cur.at - 1);
+$('mhub').onclick = () => { mosLeave(); save(); drawTasks(); show('hub') };
 $('mquit').onclick = () => { mosLeave(); finish(); save() };
 
 /* Part 2+: One pair at a time (A vs B) */
@@ -274,7 +279,7 @@ function pair() {
   draft.ms ||= 0; draft.from = Date.now();
   const mineAll = taskOf(me.cur.set) ? myTasks() : [], spot = mineAll.findIndex(x => x.s?.sid === me.cur.sid), off = hasMos() ? 1 : 0, partNum = spot >= 0 ? spot + off + 1 : off + 1;
   const allTotals = totals(mineAll, hasMos() ? mineMos() : null);
-  $('pos').textContent = `Part ${partNum} · Pair ${n + 1} of ${all}`;
+  $('pos').textContent = allTotals.parts > 1 ? `Part ${partNum} of ${allTotals.parts} · Pair ${n + 1} of ${all}` : `Pair ${n + 1} of ${all}`;
   $('overall').hidden = allTotals.parts <= 1;
   $('overall').textContent = `${allTotals.done} of ${allTotals.all} items done across all ${allTotals.parts} parts`;
   $('prev').hidden = !n;
@@ -385,14 +390,14 @@ const canStart = () => {
 };
 function describe() {
   const l = mine(), n = LANGS[me.lang] || '', cp = COPY[me.lang] || {};
-  const pairs = sum(l, size), mCnt = hasMos() ? mosPool().length : 0, time = sum(l, minutes) + (mCnt ? 1 : 0);
+  const pairs = sum(l, size), mCnt = hasMos() ? mosPool().length : 0, time = sum(l, minutes) + (mCnt ? 1 : 0), parts = l.length + (mCnt ? 1 : 0);
   document.title = cp.title || (n ? `${n} Voice Test` : 'Voice Listening Test');
   $('introTitle').textContent = cp.title || (n ? `${n} Voice Test` : 'Voice Listening Test');
   $('introNative').textContent = cp.nativeTitle || '';
   if (cp.placeholder) $('name').placeholder = cp.placeholder;
   $('sameLang').textContent = n ? `each ${n} voice` : 'each voice';
   $('size').textContent = !l.length ? ''
-    : mCnt ? `Part 1 has ${mCnt} short single clips (1–5), followed by ${pairs} A vs. B pairs — about ${time} minutes total.`
+    : mCnt ? `${parts} parts total: Part 1 has ${mCnt} short single clips (1–5), followed by ${pairs} A vs. B pairs — about ${time} minutes in all.`
     : `${pairs} A vs. B pairs, about ${time} minutes total.`;
 }
 $('intro').addEventListener('input', () => { canStart(); keep() });
@@ -400,7 +405,7 @@ $('name').addEventListener('keydown', e => { if (e.key === 'Enter' && !$('start'
 const wake = () => { player.src = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA=='; player.play().catch(() => {}) };
 $('start').onclick = () => {
   wake(); me.level = 'native'; me.gear = 'headphones'; keep();
-  if (hasProgress()) { drawTasks(); return show('hub') }
+  if (listed()) { drawTasks(); return show('hub') }
   const n = nextPendingPart();
   if (n?.kind === 'mos') return openMos();
   if (n?.kind === 'ab') return openTask(n.task);
